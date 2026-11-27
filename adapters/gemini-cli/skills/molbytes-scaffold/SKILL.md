@@ -76,7 +76,8 @@ sem subagente, e lê o topo no começo de cada rodada nova.
   sessão por acaso. No Codex, faça também a verificação determinística descrita
   na seção Codex de `plataformas.md`; se a verificação falhar, não delegue.
 - Ao fim de cada estágio: confira que o arquivo esperado existe e não está vazio,
-  atualize `.project/state.md` (ver "Estado e compactação"), depois faça
+  atualize `.project/state.md` (ver "Estado e compactação"), valide a transição
+  e depois faça
   `git add` + `git commit -m "scaffold(N): <estágio>"` (no modo externo, nos
   dois repositórios: documentos e, se houve mudança de código, projeto).
 - Se o repositório não tiver git, rode `git init` antes do estágio 1. No modo
@@ -88,6 +89,8 @@ sem subagente, e lê o topo no começo de cada rodada nova.
   também nas fases arquivadas; no modo externo, `**/security/raw/` vai no
   `.gitignore` da pasta de documentos) e
   as pastas de build/dependências da stack (`node_modules/`, `.venv/`, `bin/`, `obj/`, `.vs/`).
+  Ignore também `.project/**/runs.log.lock` (`**/runs.log.lock` no git dos
+  documentos externos).
 - **Subagentes não leem os arquivos desta skill.** A skill pode estar instalada no
   projeto ou na pasta do usuário, em lugares diferentes em cada plataforma, então
   caminhos como `references/...` não são confiáveis para eles. Ao delegar, cole no prompt o trecho de referência de que o
@@ -105,7 +108,8 @@ sem subagente, e lê o topo no começo de cada rodada nova.
   mande uma com menos de 100 caracteres: `<projeto>: <o que precisa dele>`
   (ex.: `loja: plano do estágio 6 pronto, aprove o custo`). Sem a
   ferramenta, siga sem avisar.
-- Todo subagente lançado é registrado em `.project/runs.log` (por `scripts/runlog.py`) e vigiado conforme
+- Todo subagente lançado tem um ID de tentativa em `.project/runs.log` (por
+  `scripts/runlog.py`) e é vigiado conforme
   `references/watchdog.md` (orçamento de tempo, resultado parcial, travamento).
   O usuário pode digitar `status` a qualquer momento.
 
@@ -206,6 +210,12 @@ Ao fim de **cada** estágio, reescreva `.project/state.md` com o modelo em
 `references/state-template.md`. Mantenha curto (menos de 80 linhas): decisões e
 pendências, não cópias dos artefatos.
 
+Antes do commit, confira o estado atualizado com
+`python <skill>/scripts/validar-estado.py <documentos> transicao <estágio fechado> <próximo ou fim>`.
+Em documentos externos, passe `--repo <projeto>`. Use o próximo estágio
+calculado, respeite as pausas e resolva os bloqueios antes de avançar.
+Na falta do script, confira a sequência e as flags pelo estado e pelo histórico.
+
 **Pontos de compactação:** ao terminar os estágios **2, 5, 8 e 9**, **cada onda
 do estágio 7** e a cada 10 itens corrigidos no estágio 8, depois do commit
 (com `--pequeno`, só ao terminar os estágios 2 e 9):
@@ -230,16 +240,19 @@ estágio custa mais e perde o que ainda não foi gravado.
 **Depois de qualquer compactação** (manual ou automática), ou ao ser chamado
 com "continuar" ou "continue": antes de qualquer outra ação, releia a seção da sua
 plataforma em `plataformas.md`, resolva a pasta de documentos,
-leia `.project/state.md` e `git log --oneline -15` (no modo externo, dos dois
-repositórios), invoque de novo a extensão de `Extensão:` (se houver),
+leia `.project/state.md` e rode
+`python <skill>/scripts/validar-estado.py <documentos> retomar`
+(com `--repo <projeto>` no modo externo). Invoque de novo a extensão de `Extensão:` (se houver),
 reaplique as flags de `Flags:`, confirme em uma linha onde está, e retome do
 próximo passo listado em "Próximo passo". Não refaça estágios já commitados.
 Leia pouco também aqui, numa chamada só: de `plataformas.md`, só a seção da
 plataforma do `state.md` (do título dela até o próximo `## `, ex.:
 `sed -n '/^## Claude Code/,/^## Codex/p'`), não o arquivo inteiro; e, se
 `Documentos:` do `state.md` aponta uma pasta que existe, use-a sem reler
-`documentos.md`. O que a retomada lê fica no contexto em todas as chamadas
-seguintes da sessão.
+`documentos.md`. Leia `git log --oneline -15` (dos dois repositórios no modo
+externo) se o estado ou o diagnóstico pedir conferência. Se o script estiver
+indisponível ou o estado legado for inconclusivo, confira os artefatos e o
+histórico antes de retomar. Divergência explícita deve ser resolvida.
 
 ## Retomada
 

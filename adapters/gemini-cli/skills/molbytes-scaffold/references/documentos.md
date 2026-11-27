@@ -46,7 +46,7 @@ for externa, troque `.project/` pelo caminho real.
    ```
 2. Se ela não for um repositório git, rode `git init` nela e crie um
    `.gitignore` com `**/security/raw/` (relatórios brutos contêm segredos; o
-   `**` cobre também as fases arquivadas).
+   `**` cobre também as fases arquivadas) e `**/runs.log.lock`.
 3. Grave ou atualize `~/.molbytes/projetos.json`:
    ```json
    {

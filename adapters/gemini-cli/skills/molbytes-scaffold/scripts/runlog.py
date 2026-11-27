@@ -6,8 +6,8 @@ perderam a data, e o que lê o log (o `status`, a calibração do roteamento)
 passou a contar errado. O script carimba a hora, calcula os minutos pelo
 relógio e só aceita os status da lista. Só biblioteca padrão do Python 3.8+.
 
-    python runlog.py <documentos> start <agente> <ticket> <nível>/<modelo> <orçamento min>
-    python runlog.py <documentos> end <agente> <ticket> <ok|parcial|travado|falhou> (--tokens N | --sem-tokens) [--turnos N] [--nota TEXTO]
+    python runlog.py <documentos> start <agente> <ticket> <nível>/<modelo> <orçamento min> [--id ID]
+    python runlog.py <documentos> end <agente> <ticket> <ok|parcial|travado|falhou> (--tokens N | --sem-tokens) [--id ID] [--turnos N] [--nota TEXTO]
     python runlog.py <documentos> abertos
 
 `end` pede `--tokens` (o total que a plataforma mostra no resultado ou no
@@ -17,23 +17,27 @@ por custo ficou sem dado. `--sem-tokens` grava `?`.
 
 Formato (watchdog.md):
 
-    <início ISO> | START | <agente> | <ticket ou estágio> | <nível>/<modelo> | orçamento <min>
-    <fim ISO> | END | <agente> | <ticket ou estágio> | ok|parcial|travado|falhou | <min reais> | <tokens> tokens | <nota>
+    <início ISO> | START | <agente> | <ticket ou estágio> | <nível>/<modelo> | orçamento <min> | tentativa <id>
+    <fim ISO> | END | <agente> | <ticket ou estágio> | ok|parcial|travado|falhou | <min reais> | <tokens> tokens | <nota> | tentativa <id>
 
-`end` fecha o START aberto mais recente do mesmo agente e ticket; sem START
-aberto, não grava nada e sai com código 1. A nota (turnos, motivo do parcial)
-fica no último campo, nunca no status nem nos minutos. `abertos` lista os
-START sem END com o tempo decorrido e o orçamento (o comando `status`).
+`start` gera um id se a chamada não informar um. `end` fecha a tentativa
+indicada, validando agente e ticket. Sem id, o par agente/ticket precisa ter
+um único START aberto. A nota tem campo próprio, vazio quando só há id.
+`abertos` lista os START sem END com tempo, orçamento e id, quando houver.
 """
 from __future__ import annotations
 
+import os
 import re
 import sys
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 STATUS = ("ok", "parcial", "travado", "falhou")
 SEP = " | "
+ID = r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}"
 
 
 def agora() -> datetime:
@@ -53,72 +57,152 @@ def _limpo(texto: str) -> str:
     return re.sub(r"\s+", " ", texto.replace("|", "/")).strip()
 
 
+def _validar_id(tentativa: str) -> str:
+    if not re.fullmatch(ID, tentativa):
+        raise ValueError("id deve começar por letra ASCII ou dígito e ter até 128 caracteres. "
+                         "Use letras ASCII, dígitos, ponto, _ ou -.")
+    return tentativa
+
+
 def ler(texto: str) -> list:
-    """Linhas do log como dicionários: tipo, quando, agente, ticket e os campos seguintes."""
+    """Lê linhas antigas e linhas com identificação da tentativa."""
     linhas = []
     for numero, linha in enumerate(texto.splitlines(), 1):
         partes = [p.strip() for p in linha.split("|")]
         if len(partes) < 5 or partes[1] not in ("START", "END"):
             continue
+        campo = 6 if partes[1] == "START" else 8
+        marca = re.fullmatch(rf"tentativa ({ID})", partes[campo]) if len(partes) == campo + 1 else None
+        if marca is None and len(partes) > campo and re.match(r"tentativa\b", partes[campo], re.I | re.ASCII):
+            continue
         linhas.append({"linha": numero, "tipo": partes[1], "quando": _data(partes[0]),
-                       "agente": partes[2], "ticket": partes[3], "resto": partes[4:]})
+                       "agente": partes[2], "ticket": partes[3],
+                       "resto": partes[4:campo] if marca else partes[4:],
+                       "tentativa": marca[1] if marca else None})
     return linhas
 
 
+def _chave(item: dict) -> tuple:
+    return item["agente"], item["ticket"], item["tentativa"]
+
+
 def abertos(texto: str) -> list:
-    """START sem END, na ordem do log. Um END fecha o START aberto mais recente do mesmo agente e ticket."""
+    """START sem END, na ordem do log. Pares legados seguem a ordem antiga."""
     pilha = []
     for item in ler(texto):
         if item["tipo"] == "START":
             pilha.append(item)
             continue
         for i in range(len(pilha) - 1, -1, -1):
-            if pilha[i]["agente"] == item["agente"] and pilha[i]["ticket"] == item["ticket"]:
+            if _chave(pilha[i]) == _chave(item):
                 del pilha[i]
                 break
     return pilha
 
 
-def linha_start(quando: datetime, agente: str, ticket: str, nivel: str, orcamento: str) -> str:
+def linha_start(quando: datetime, agente: str, ticket: str, nivel: str, orcamento: str,
+                tentativa: str | None = None) -> str:
     if not re.fullmatch(r"\d+", orcamento.strip()):
         raise ValueError(f"orçamento deve ser um número de minutos, não {orcamento!r}")
     if "/" not in nivel:
         raise ValueError(f"nível deve vir como <nível>/<modelo> (ex.: medio/sonnet), não {nivel!r}")
-    campos = [quando.isoformat(), "START", _limpo(agente), _limpo(ticket), _limpo(nivel), f"orçamento {orcamento.strip()}"]
+    agente, ticket = _limpo(agente), _limpo(ticket)
+    if not agente or not ticket:
+        raise ValueError("agente e ticket precisam ser preenchidos")
+    campos = [quando.isoformat(), "START", agente, ticket, _limpo(nivel), f"orçamento {orcamento.strip()}"]
+    if tentativa is not None:
+        campos.append(f"tentativa {_validar_id(tentativa)}")
     return SEP.join(campos)
 
 
 def linha_end(texto: str, quando: datetime, agente: str, ticket: str, status: str,
-              tokens: str | None = None, turnos: str | None = None, nota: str | None = None) -> str:
+              tokens: str | None = None, turnos: str | None = None, nota: str | None = None,
+              tentativa: str | None = None) -> str:
     status = status.strip().lower()
     if status not in STATUS:
         raise ValueError(f"status {status!r} fora da lista: {', '.join(STATUS)} (o resto vai em --nota)")
     agente, ticket = _limpo(agente), _limpo(ticket)
-    aberto = next((s for s in reversed(abertos(texto)) if s["agente"] == agente and s["ticket"] == ticket), None)
-    if aberto is None:
-        raise LookupError(f"nenhum START aberto de {agente} / {ticket} no runs.log")
+    if tentativa is not None:
+        _validar_id(tentativa)
+    candidatos = [s for s in abertos(texto) if _chave(s)[:2] == (agente, ticket)
+                  and (tentativa is None or s["tentativa"] == tentativa)]
+    if not candidatos:
+        identificador = f" com id {tentativa}" if tentativa is not None else ""
+        raise LookupError(f"nenhum START aberto de {agente} / {ticket}{identificador} no runs.log")
+    if len(candidatos) > 1:
+        ids = ", ".join(s["tentativa"] or f"linha {s['linha']} sem id" for s in candidatos)
+        raise LookupError(f"mais de um START aberto de {agente} / {ticket} ({ids}). "
+                          "Feche tentativas identificadas com --id.")
+    aberto, = candidatos
     if aberto["quando"] is None:
         raise LookupError(f"o START da linha {aberto['linha']} não tem data legível")
     minutos = max(0, round((quando - aberto["quando"]).total_seconds() / 60))
     if tokens is not None and not re.fullmatch(r"\d+", tokens.strip()):
         raise ValueError(f"tokens deve ser um número, não {tokens!r}")
+    if turnos is not None and not re.fullmatch(r"\d+", turnos.strip()):
+        raise ValueError(f"turnos deve ser um número, não {turnos!r}")
     extra = "; ".join(x for x in [f"turnos {turnos.strip()}" if turnos else "", _limpo(nota or "")] if x)
     campos = [quando.isoformat(), "END", agente, ticket, status, str(minutos), f"{tokens.strip() if tokens else '?'} tokens"]
-    if extra:
+    if extra or aberto["tentativa"] is not None:
         campos.append(extra)
+    if aberto["tentativa"] is not None:
+        campos.append(f"tentativa {aberto['tentativa']}")
     return SEP.join(campos)
 
 
 def _opcoes(args: list, nomes: tuple) -> tuple:
     valores, soltos, i = {n: None for n in nomes}, [], 0
     while i < len(args):
-        if args[i] in valores and i + 1 < len(args):
+        if args[i] in valores:
+            if i + 1 == len(args) or args[i + 1] in valores:
+                raise ValueError(f"falta um valor para {args[i]}")
+            if valores[args[i]] is not None:
+                raise ValueError(f"opção repetida: {args[i]}")
             valores[args[i]] = args[i + 1]
             i += 2
         else:
             soltos.append(args[i])
             i += 1
     return valores, soltos
+
+
+@contextmanager
+def _trava(arquivo: Path):
+    """Serializa os comandos sem bloquear leitores externos do runs.log."""
+    # O arquivo de trava precisa permanecer no lugar para todos os processos
+    # abrirem a mesma trava, inclusive enquanto outro espera para adquirir.
+    with arquivo.with_suffix(".log.lock").open("a+b") as trava:
+        if os.name == "nt":
+            from msvcrt import LK_LOCK, LK_UNLCK, locking
+
+            trava.seek(0)
+            locking(trava.fileno(), LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                trava.seek(0)
+                locking(trava.fileno(), LK_UNLCK, 1)
+        else:
+            from fcntl import LOCK_EX, LOCK_UN, flock
+
+            flock(trava, LOCK_EX)
+            try:
+                yield
+            finally:
+                flock(trava, LOCK_UN)
+
+
+def _listar_abertos(arquivo: Path) -> None:
+    if not arquivo.exists():
+        return
+    with _trava(arquivo):
+        pendentes = abertos(arquivo.read_text(encoding="utf-8"))
+    momento = agora()
+    for s in pendentes:
+        passou = "?" if s["quando"] is None else str(round((momento - s["quando"]).total_seconds() / 60))
+        orcamento = next((re.sub(r"\D", "", c) for c in s["resto"] if "orçamento" in c or "orcamento" in c), "?")
+        id_texto = f" | tentativa {s['tentativa']}" if s["tentativa"] is not None else ""
+        print(f"{s['ticket']} | {s['agente']} | {s['resto'][0]} | {passou} min | orçamento {orcamento or '?'}{id_texto}")
 
 
 def main(args: list) -> int:
@@ -130,13 +214,19 @@ def main(args: list) -> int:
         return 2
     pasta, comando, resto = Path(args[0]), args[1], args[2:]
     arquivo = pasta / "runs.log"
-    texto = arquivo.read_text(encoding="utf-8") if arquivo.exists() else ""
     try:
-        if comando == "start" and len(resto) == 4:
-            nova = linha_start(agora(), *resto)
+        if comando == "start":
+            opcoes, soltos = _opcoes(resto, ("--id",))
+            if len(soltos) != 4:
+                print(uso)
+                return 2
+            tentativa = opcoes["--id"] if opcoes["--id"] is not None else uuid4().hex
+            nova = linha_start(agora(), *soltos, tentativa=tentativa)
+            pasta.mkdir(parents=True, exist_ok=True)
         elif comando == "end":
             sem_tokens = "--sem-tokens" in resto
-            opcoes, soltos = _opcoes([a for a in resto if a != "--sem-tokens"], ("--tokens", "--turnos", "--nota"))
+            opcoes, soltos = _opcoes([a for a in resto if a != "--sem-tokens"],
+                                    ("--tokens", "--turnos", "--nota", "--id"))
             if len(soltos) != 3:
                 print(uso)
                 return 2
@@ -145,25 +235,31 @@ def main(args: list) -> int:
                                  "use --sem-tokens")
             if opcoes["--tokens"] is not None and sem_tokens:
                 raise ValueError("--tokens e --sem-tokens juntos")
-            nova = linha_end(texto, agora(), *soltos, tokens=opcoes["--tokens"],
-                             turnos=opcoes["--turnos"], nota=opcoes["--nota"])
+            if not arquivo.exists():
+                raise LookupError("runs.log ainda não tem um START")
         elif comando == "abertos" and not resto:
-            momento = agora()
-            for s in abertos(texto):
-                passou = "?" if s["quando"] is None else str(round((momento - s["quando"]).total_seconds() / 60))
-                orcamento = next((re.sub(r"\D", "", c) for c in s["resto"] if "orçamento" in c or "orcamento" in c), "?")
-                print(f"{s['ticket']} | {s['agente']} | {s['resto'][0] if s['resto'] else '?'} | {passou} min | orçamento {orcamento or '?'}")
+            _listar_abertos(arquivo)
             return 0
         else:
             print(uso)
             return 2
+        with _trava(arquivo):
+            texto = arquivo.read_text(encoding="utf-8") if arquivo.exists() else ""
+            if comando == "start":
+                if any(item["tentativa"] == tentativa for item in ler(texto)):
+                    raise ValueError(f"tentativa {tentativa} já existe no runs.log")
+            else:
+                nova = linha_end(texto, agora(), *soltos, tokens=opcoes["--tokens"],
+                                 turnos=opcoes["--turnos"], nota=opcoes["--nota"], tentativa=opcoes["--id"])
+            separador = "" if not texto or texto.endswith("\n") else "\n"
+            with arquivo.open("a", encoding="utf-8", newline="\n") as saida:
+                saida.write(f"{separador}{nova}\n")
     except (ValueError, LookupError) as erro:
         print(f"erro: {erro}. Nada gravado.")
         return 1
-    pasta.mkdir(parents=True, exist_ok=True)
-    separador = "" if not texto or texto.endswith("\n") else "\n"
-    with arquivo.open("a", encoding="utf-8", newline="\n") as saida:
-        saida.write(f"{separador}{nova}\n")
+    except OSError as erro:
+        print(f"erro ao acessar {arquivo}: {erro}")
+        return 1
     print(nova)
     return 0
 

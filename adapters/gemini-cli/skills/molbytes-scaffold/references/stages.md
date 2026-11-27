@@ -512,7 +512,14 @@ no nível forte (`FIX-IMPACTO-<n>` para os que vêm do `impacto.md`).
    achados novos. Achado novo: triagem em outra chamada, no nível forte.
 3. **Mapa do código:** atualize-o pelo diff (`references/mapa-codigo.md`,
    "Atualizar"), depois de toda correção de código deste estágio.
-4. **Gate** (você, lendo os resumos): o pipeline só termina como "concluído" se:
+4. **Gate:** antes de marcar o estágio 11, rode
+   `python <skill>/scripts/validar-estado.py <documentos> gate`
+   (com `--repo <projeto>` no modo externo). Confira o estado, o plano de
+   teste, os achados, a trava de testes e o mapa pelo diagnóstico. Resolva os
+   bloqueios e confira manualmente qualquer item inconclusivo. Os itens
+   manuais indicados pelo script continuam exigindo evidência e decisão.
+   Se o script estiver indisponível, confira todos os itens pelos artefatos.
+   O pipeline só termina como "concluído" se:
    - todo item automatizado do plano está `passou` ou `aceito` (itens `manual`
      não bloqueiam). Modo novo: todos os testes passam. Modo alteração: as
      falhas e os intermitentes do ponto de partida seguem a regra abaixo;

@@ -5,8 +5,11 @@
 import importlib.util
 import io
 import pathlib
+import subprocess
+import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stdout
 from datetime import datetime, timezone
 
@@ -52,11 +55,37 @@ class TestLinhas(unittest.TestCase):
         self.assertTrue(linha.endswith("| parcial | 14 | ? tokens | bateu o limite / VM a meio continuado"))
         self.assertEqual(len(linha.split("|")), 8)
 
-    def test_abertos_pareia_pelo_mais_recente(self):
+    def test_abertos_le_o_formato_antigo(self):
         log = (START
                + "2026-11-07T14:06:00+00:00 | START | scaffold-implementer | BE-092 | medio/sonnet | orçamento 15\n"
                + "2026-11-07T14:20:00+00:00 | END | scaffold-implementer | BE-091 | ok | 14 | ? tokens\n")
         self.assertEqual([s["ticket"] for s in runlog.abertos(log)], ["BE-092"])
+
+    def test_end_por_id_fecha_a_tentativa_certa_fora_da_ordem(self):
+        inicio1 = runlog.linha_start(T0, "scaffold-implementer", "BE-091", "medio/sonnet", "25", "A-1")
+        inicio2 = runlog.linha_start(T1, "scaffold-implementer", "BE-091", "forte/opus", "35", "A-2")
+        log = f"{inicio1}\n{inicio2}\n"
+        fim = runlog.linha_end(log, T1, "scaffold-implementer", "BE-091", "ok", tentativa="A-1")
+        self.assertTrue(fim.endswith("| ok | 14 | ? tokens |  | tentativa A-1"))
+        self.assertEqual([s["tentativa"] for s in runlog.abertos(log + fim)], ["A-2"])
+        with self.assertRaisesRegex(LookupError, "nenhum START"):
+            runlog.linha_end(log, T1, "scaffold-implementer", "BE-092", "ok", tentativa="A-1")
+
+    def test_end_antigo_em_log_misto_fecha_so_start_legado(self):
+        novo = runlog.linha_start(T0, "scaffold-implementer", "BE-091", "medio/sonnet", "25", "nova")
+        fim = ("2026-11-07T14:20:00+00:00 | END | scaffold-implementer | BE-091 | ok "
+               "| 14 | ? tokens | tentativa pode aparecer na nota\n")
+        pendentes = runlog.abertos(START + novo + "\n" + fim)
+        self.assertEqual([s["tentativa"] for s in pendentes], ["nova"])
+
+    def test_marcador_de_tentativa_invalido_nao_pareia_com_start_legado(self):
+        inicio_invalido = START.strip() + " | tentativa erro:1\n"
+        fim_invalido = ("2026-11-07T14:20:00+00:00 | END | scaffold-implementer | BE-091 | ok "
+                        "| 14 | ? tokens |  | tentativa erro:1\n")
+        fim_com_campo_extra = fim_invalido.replace("erro:1", "correto | outro")
+        fim_com_marca_invalida = fim_invalido.replace("tentativa erro:1", "Tentativa:abc")
+        log = inicio_invalido + START + fim_invalido + fim_com_campo_extra + fim_com_marca_invalida
+        self.assertEqual([s["linha"] for s in runlog.abertos(log)], [2])
 
 
 class TestComando(unittest.TestCase):
@@ -75,7 +104,10 @@ class TestComando(unittest.TestCase):
             self.assertEqual(self.rodar(pasta, "end", "scaffold-planner", "estágio 5", "ok", "--tokens", "120000")[0], 0)
             linhas = (pathlib.Path(pasta) / "runs.log").read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(linhas), 2)
-            self.assertRegex(linhas[1], r"\| END \| scaffold-planner \| estágio 5 \| ok \| \d+ \| 120000 tokens$")
+            self.assertRegex(linhas[1], r"\| END \| scaffold-planner \| estágio 5 \| ok \| \d+ "
+                                       r"\| 120000 tokens \|  \| tentativa [a-f0-9]{32}$")
+            inicio, fim = runlog.ler("\n".join(linhas))
+            self.assertEqual(inicio["tentativa"], fim["tentativa"])
             self.assertEqual(self.rodar(pasta, "abertos")[1], "")
 
     def test_erro_nao_grava(self):
@@ -95,7 +127,49 @@ class TestComando(unittest.TestCase):
                                         "--sem-tokens")[0], 1)
             self.assertEqual(self.rodar(pasta, "end", "scaffold-planner", "estágio 5", "ok", "--sem-tokens")[0], 0)
             ultima = (pathlib.Path(pasta) / "runs.log").read_text(encoding="utf-8").splitlines()[-1]
-            self.assertTrue(ultima.endswith("| ? tokens"), ultima)
+            self.assertRegex(ultima, r"\| \? tokens \|  \| tentativa [a-f0-9]{32}$")
+
+    def test_end_ambiguo_nao_grava_e_lista_ids_para_retomar(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            start = (pasta, "start", "scaffold-planner", "estágio 5", "medio/sonnet", "15")
+            end = (pasta, "end", "scaffold-planner", "estágio 5", "ok", "--sem-tokens")
+            arquivo = pathlib.Path(pasta) / "runs.log"
+            self.assertEqual(self.rodar(*start, "--id", "A-1")[0], 0)
+            self.assertEqual(self.rodar(*start, "--id", "A-2")[0], 0)
+            antes = arquivo.read_bytes()
+            codigo, aviso = self.rodar(*end)
+            self.assertEqual(codigo, 1)
+            self.assertIn("--id", aviso)
+            self.assertEqual(arquivo.read_bytes(), antes)
+            self.assertEqual(self.rodar(*end, "--id", "A-2")[0], 0)
+            _, abertos = self.rodar(pasta, "abertos")
+            self.assertIn("tentativa A-1", abertos)
+            self.assertNotIn("tentativa A-2", abertos)
+            self.assertEqual(self.rodar(*start, "--id", "A-2")[0], 1)
+
+    def test_start_com_id_invalido_nao_cria_log(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            codigo, aviso = self.rodar(pasta, "start", "scaffold-planner", "estágio 5",
+                                      "medio/sonnet", "15", "--id", "ruim|outro campo")
+            self.assertEqual(codigo, 1)
+            self.assertIn("Nada gravado", aviso)
+            self.assertFalse((pathlib.Path(pasta) / "runs.log").exists())
+
+    def test_escritas_paralelas_nao_repetem_o_mesmo_start_nem_end(self):
+        with tempfile.TemporaryDirectory() as pasta, ThreadPoolExecutor(max_workers=6) as grupo:
+            arquivo = pathlib.Path(pasta) / "runs.log"
+
+            def rodar_em_processo(argumentos):
+                return subprocess.run([sys.executable, "-B", _spec.origin, pasta, *argumentos],
+                                      capture_output=True, text=True, encoding="utf-8", timeout=30)
+
+            start = ("start", "scaffold-planner", "estágio 5", "medio/sonnet", "15", "--id", "unica")
+            end = ("end", "scaffold-planner", "estágio 5", "ok", "--sem-tokens", "--id", "unica")
+            for comando in (start, end):
+                codigos = [r.returncode for r in grupo.map(rodar_em_processo, [comando] * 6)]
+                self.assertEqual(sorted(codigos), [0, 1, 1, 1, 1, 1])
+            linhas = runlog.ler(arquivo.read_text(encoding="utf-8"))
+            self.assertEqual([(l["tipo"], l["tentativa"]) for l in linhas], [("START", "unica"), ("END", "unica")])
 
 
 if __name__ == "__main__":

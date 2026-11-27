@@ -14,7 +14,7 @@ ARTEFATOS = {
     "feitos.txt", "regras-implementacao.md", "plano-de-teste.yaml",
     "testes-travados.txt", "testes-intermitentes.txt", "test-report.md",
     "security", "code-review-report.md", "impacto.md", "pipeline-report.md",
-    "runs.log", "model-log.md", "runs-faixa.jsonl", "runs-orquestrador.jsonl",
+    "runs.log", "runs.log.lock", "model-log.md", "runs-faixa.jsonl", "runs-orquestrador.jsonl",
 }
 PERSISTENTES = {
     ".git", ".gitignore", "projeto.json", "spec.md", "design",

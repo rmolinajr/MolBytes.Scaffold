@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes do molbytes.scaffold.
 
+## Unreleased
+
+- Registra um ID por tentativa no log e associa resultados sobrepostos ao
+  lançamento certo. Mantém a leitura dos registros antigos.
+- Confere a retomada, as transições e as condições verificáveis do gate final
+  com um script que lê os artefatos da rodada.
+
 ## v0.29.0
 
 - Corrige o fechamento da onda quando um teste aprovado mudou numa onda

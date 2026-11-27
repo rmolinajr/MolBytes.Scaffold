@@ -31,20 +31,26 @@ O `.project/runs.log` é escrito por `scripts/runlog.py` (na pasta desta skill,
 ao lado de `references/`; rode como o `ondas.py` do estágio 6), nunca à mão.
 Ao lançar cada subagente:
 
-    python <skill>/scripts/runlog.py <documentos> start <agente> <ticket ou estágio> <nível>/<modelo> <orçamento min>
+    python <skill>/scripts/runlog.py <documentos> start <agente> <ticket ou estágio> <nível>/<modelo> <orçamento min> [--id <id>]
 
 Ao receber o resultado:
 
-    python <skill>/scripts/runlog.py <documentos> end <agente> <ticket ou estágio> ok|parcial|travado|falhou --tokens <N> [--turnos <N>] [--nota "<texto>"]
+    python <skill>/scripts/runlog.py <documentos> end <agente> <ticket ou estágio> ok|parcial|travado|falhou --id <id> --tokens <N> [--turnos <N>] [--nota "<texto>"]
     (sem total na plataforma: --sem-tokens no lugar de --tokens <N>)
 
 O script grava:
 
-    <inicio ISO> | START | <agente> | <ticket ou estágio> | <nível>/<modelo> | orçamento <min>
-    <fim ISO> | END | <agente> | <ticket ou estágio> | ok|parcial|travado|falhou | <min reais> | <tokens> tokens | <nota>
+    <inicio ISO> | START | <agente> | <ticket ou estágio> | <nível>/<modelo> | orçamento <min> | tentativa <id>
+    <fim ISO> | END | <agente> | <ticket ou estágio> | ok|parcial|travado|falhou | <min reais> | <tokens> tokens | <nota> | tentativa <id>
 
-A hora vem do relógio e os minutos são o fim menos o início do START aberto do
-mesmo agente e ticket; o status só aceita os quatro da lista. Turnos, motivo do
+Se o START não receber `--id`, ele gera um. Associe o ID à execução da
+plataforma e passe-o no END. Cada reexecução ganha outro ID, mesmo com o
+mesmo agente e ticket. `runlog.py <documentos> abertos` mostra as tentativas
+ativas na retomada. O END sem ID só fecha um par agente/ticket quando há um
+único START aberto para ele. Linhas antigas seguem legíveis.
+
+A hora vem do relógio e os minutos são o fim menos o início da tentativa
+identificada; o status só aceita os quatro da lista. Turnos, motivo do
 parcial e o que mais precisar ir junto vão em `--nota`, nunca no status nem nos
 minutos: numa execução real, a coluna de minutos passou a receber turnos, o
 status ganhou frases e linhas perderam a data, e o `status` e a calibração do
@@ -67,8 +73,9 @@ seguinte, ou no mesmo comando de shell (`runlog.py ... end ... && runlog.py
 ... start ...` quando um ticket termina e o próximo começa). Numa execução
 real, as chamadas que só gravavam o runlog eram um décimo do custo da sessão.
 
-**Sem Python nem Docker:** escreva as mesmas linhas à mão, com `date` no shell;
-os minutos são o fim menos o início, contados no relógio.
+**Sem Python nem Docker:** escreva as mesmas linhas à mão, com `date` no shell.
+Escolha um ID único por tentativa e use o mesmo no START e END; os minutos são
+o fim menos o início, contados no relógio.
 
 Orçamento esperado (minutos):
 

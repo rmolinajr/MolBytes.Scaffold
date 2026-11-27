@@ -99,13 +99,16 @@ class RodadaDePontaAPonta(unittest.TestCase):
             self.gravar(
                 "state.md",
                 f"Fase: fase1\nModo: alteração (base_commit {base})\n"
-                f"Testes travados: {base}\nOnda atual: {onda} de 4\nBase da onda: {inicio}\n",
+                f"Testes travados: {base}\nFlags: nenhuma\n\n"
+                "## Estágios\n- [x] 1 a 6\n- [ ] 7 implement\n\n"
+                f"## Estágio 7 (se em andamento)\n- Onda atual: {onda} de 4\n- Base da onda: {inicio}\n\n"
+                f"## Próximo passo\nFechar onda {onda}\n",
             )
 
         estado(1, base)
-        self.script("runlog.py", "start", "scaffold-implementer", "BE-001", "medio/sonnet", "15")
+        self.script("runlog.py", "start", "scaffold-implementer", "BE-001", "medio/sonnet", "15", "--id", "be-001-a")
         teste.write_text("valor = 2\n", encoding="utf-8")
-        self.script("runlog.py", "end", "scaffold-implementer", "BE-001", "ok", "--tokens", "1200")
+        self.script("runlog.py", "end", "scaffold-implementer", "BE-001", "ok", "--tokens", "1200", "--id", "be-001-a")
         self.script("fechar-onda.py", "1", "BE-001")
         inicio = self.commit("scaffold(7): onda 1")
 
@@ -119,6 +122,10 @@ class RodadaDePontaAPonta(unittest.TestCase):
         self.gravar("tickets.yaml", INDICE + PECAS)
         self.script("ondas.py", "--feitos", str(self.docs / "feitos.txt"), "--a-partir", "3")
         estado(3, inicio)
+        retomada = json.loads(self.script("validar-estado.py", "retomar"))
+        self.assertEqual(retomada["status"], "ok")
+        self.assertEqual(retomada["proximo_estagio"], 7)
+        self.assertEqual(retomada["onda"], 3)
         self.assertIn("FE-003B", self.script("fechar-onda.py", "3", "FE-003A"))
         inicio = self.commit("scaffold(7): onda 3")
         estado(4, inicio)
@@ -127,7 +134,7 @@ class RodadaDePontaAPonta(unittest.TestCase):
 
         self.script("arquivar-rodada.py", "fase1", "--extra", "testes-liberados.txt")
         fase = self.docs / "fase1"
-        for nome in ("state.md", "feitos.txt", "ondas-replano.json", "runs.log",
+        for nome in ("state.md", "feitos.txt", "ondas-replano.json", "runs.log", "runs.log.lock",
                      "testes-intermitentes.txt", "testes-liberados.txt", "runs-orquestrador.sessao-a.jsonl"):
             self.assertFalse((self.docs / nome).exists(), nome)
             self.assertTrue((fase / nome).is_file(), nome)

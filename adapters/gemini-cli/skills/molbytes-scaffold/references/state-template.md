@@ -26,7 +26,11 @@ Atualizado: <data/hora> — fim do estágio <N> (<nome>)
 - [x] 1 grill-me — .project/qa.json
 - [x] 2 to-spec — aprovada pelo usuário em <data>
 - [ ] 3 risks-tech-debt
-...
+- [ ] 4 to-design
+- [ ] 5 to-tickets
+- [ ] 6 assign-to-agents
+- [ ] 7 implement
+- [ ] 8 tests
 - [ ] 9 security
 - [ ] 10 code-review
 - [ ] 11 final
@@ -60,3 +64,8 @@ Atualizado: <data/hora> — fim do estágio <N> (<nome>)
 ## Próximo passo
 <ação exata que o orquestrador deve fazer em seguida>
 ```
+
+`scripts/validar-estado.py` lê a lista de estágios, as flags e a onda
+em curso. O diagnóstico JSON indica o estágio seguinte, a pausa de
+`--ate` quando aplicável e as divergências a resolver. O texto de
+"Próximo passo" continua descrevendo a ação ou a aprovação pendente.
