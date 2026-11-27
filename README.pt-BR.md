@@ -2,17 +2,28 @@
 
 [English](README.md) · **Português (Brasil)**
 
-![MolBytes Scaffold](assets/cover.png)
-
-> Por [MolBytes](https://www.molbytes.io) · criado por Roberto Molina · [página do projeto](https://www.molbytes.io/projetos/molbytes-scaffold)
-
-![versão](https://img.shields.io/badge/versão-0.29.0-blue)
-![licença](https://img.shields.io/badge/licença-MIT-green)
-![feito para](https://img.shields.io/badge/feito%20para-Claude%20Code%20·%20Codex%20·%20Gemini%20CLI%20·%20Cursor-d97757)
-
 Skill para o [Claude Code](https://claude.com/claude-code), o Codex, o Gemini
 CLI e o Cursor que leva um projeto de software da ideia ao código testado,
 auditado e revisado, em 11 estágios.
+
+## Uso rápido
+
+Guias de instalação e primeiro comando por plataforma
+
+[Claude Code](INSTALL.pt-BR.md#claude-code) · [Codex](INSTALL.pt-BR.md#codex) · [Gemini CLI](INSTALL.pt-BR.md#gemini-cli) · [Cursor](INSTALL.pt-BR.md#cursor)
+
+No Claude Code, instale o plugin.
+
+    /plugin marketplace add rmolinajr/MolBytes.Scaffold
+    /plugin install molbytes@molbytes
+
+Abra a pasta do projeto no Claude Code e rode o comando.
+
+    /molbytes:molbytes-scaffold Agenda para clínicas
+
+## Pipeline
+
+O fluxo passa por entrevista, especificação, implementação, testes, segurança e revisão.
 
 Uma sessão principal atua como **orquestrador**: conversa com você, delega cada
 estágio a um subagente especializado com o nível de modelo certo (leve, médio
@@ -24,7 +35,8 @@ confere o resultado e faz commit. Ela mesma não escreve código de produção.
 > também. O comando com barra tem um nome só, em inglês. As instruções da skill
 > e os arquivos que ela cria são em português.
 
-## Pipeline
+<details>
+<summary>Ver os 11 estágios, entregáveis e aprovações</summary>
 
 | # | Estágio | Subagente | Saída | Pausa para você |
 |---|---------|-----------|-------|-----------------|
@@ -40,7 +52,71 @@ confere o resultado e faz commit. Ela mesma não escreve código de produção.
 | 10 | code review (+ impacto fora do diff, na alteração) | `scaffold-reviewer` | `.project/code-review-report.md` (+ `impacto.md`) | **decidir correções** |
 | 11 | testes finais + rescan + gate | `scaffold-tester` + `scaffold-security` | `.project/pipeline-report.md` | se bloquear |
 
+</details>
+
+## Exemplos e comandos
+
+### Exemplos
+
+Projeto novo, do grill-me ao gate:
+
+```
+/molbytes:molbytes-scaffold Agenda para clínicas: agendamento online, lembrete por WhatsApp, painel do médico
+```
+
+Alterar um sistema que já existe (abra o Claude Code na pasta dele; `Alteração:` e `Change:` valem igual):
+
+```
+/molbytes:molbytes-scaffold Alteração: aceitar PIX no checkout
+```
+
+Só até os tickets, para revisar o plano antes de gastar com implementação:
+
+```
+/molbytes:molbytes-scaffold Agenda para clínicas: agendamento online e lembretes --ate tickets
+```
+
+API sem interface, pulando o design e com o roteamento econômico:
+
+```
+/molbytes:molbytes-scaffold API de cotação de frete para lojas virtuais --sem-design --economico
+```
+
+Retomar em outro dia, numa sessão nova:
+
+```
+/molbytes:molbytes-scaffold continuar
+```
+
+### Flags
+
+| Flag | O que faz |
+|---|---|
+| `--ate <estágio>` ou `--until` | Para depois do estágio indicado, pelo número ou pelo nome (`--ate 5`, `--ate tickets`). |
+| `--sem-design` ou `--no-design` | Pula o estágio 4; tickets e testes usam a spec no lugar do design. |
+| `--economico` ou `--economy` | Usa a coluna "econômico" do roteamento de modelos. |
+| `--pequeno` ou `--small` | Alteração pequena (até 3 tickets) num sistema existente: menos perguntas, spec curta, sem design nem pausa de custo. Testes, segurança, code review, impacto e gate continuam iguais. |
+
+### Durante o pipeline
+
+Digite na conversa:
+
+| Comando | O que faz |
+|---|---|
+| `status` | Tabela dos subagentes rodando (ticket, modelo, tempo, orçamento) e o estágio ou a onda atual. |
+| `continuar` ou `continue` | Depois de `/compact`: relê o `state.md` e segue do próximo passo. Depois de `/clear` (mais barato), use `/molbytes:molbytes-scaffold continuar`. |
+| `aprovado` ou `approved`, ou o que mudar | Resposta às pausas: spec (estágio 2), plano e custo (6) e code review (10). |
+
+Recomendados do Claude Code: `/model sonnet` na sessão principal (os
+estágios pesados já usam opus nos subagentes) e, nos pontos que a skill avisa
+(fim dos estágios 2, 5, 8 e 9 e de cada onda do 7), `/clear` seguido de
+`/molbytes:molbytes-scaffold continuar`: a sessão recomeça leve, pelo
+`state.md`. `/compact` também serve, mas custa mais.
+
 ## Destaques
+
+<details>
+<summary>Ver os recursos e as salvaguardas do pipeline</summary>
 
 - **Retomável:** `state.md` + git são a fonte da verdade. Nos pontos de
   pausa, `/clear` e `/molbytes:molbytes-scaffold continuar` (o mesmo comando
@@ -101,139 +177,33 @@ confere o resultado e faz commit. Ela mesma não escreve código de produção.
 - **Sem números inventados:** relatórios só com o que testes e ferramentas
   mostraram.
 
-## Uso rápido
-
-Instale como plugin no Claude Code:
-
-```
-/plugin marketplace add rmolinajr/MolBytes.Scaffold
-/plugin install molbytes@molbytes
-```
-
-E rode, com o Claude Code aberto na pasta do projeto:
-
-```
-/molbytes:molbytes-scaffold Sistema PDV para restaurante: terminal, cozinha, admin, offline-first, Stripe e PIX
-```
-
-Copiada à mão para `~/.claude/skills/` (sem plugin), o comando é só
-`/molbytes-scaffold`.
-
-### Exemplos
-
-Projeto novo, do grill-me ao gate:
-
-```
-/molbytes:molbytes-scaffold Agenda para clínicas: agendamento online, lembrete por WhatsApp, painel do médico
-```
-
-Alterar um sistema que já existe (abra o Claude Code na pasta dele; `Alteração:` e `Change:` valem igual):
-
-```
-/molbytes:molbytes-scaffold Alteração: aceitar PIX no checkout
-```
-
-Só até os tickets, para revisar o plano antes de gastar com implementação:
-
-```
-/molbytes:molbytes-scaffold Agenda para clínicas: agendamento online e lembretes --ate tickets
-```
-
-API sem interface, pulando o design e com o roteamento econômico:
-
-```
-/molbytes:molbytes-scaffold API de cotação de frete para lojas virtuais --sem-design --economico
-```
-
-Retomar em outro dia, numa sessão nova:
-
-```
-/molbytes:molbytes-scaffold continuar
-```
-
-### Flags
-
-| Flag | O que faz |
-|---|---|
-| `--ate <estágio>` ou `--until` | Para depois do estágio indicado, pelo número ou pelo nome (`--ate 5`, `--ate tickets`). |
-| `--sem-design` ou `--no-design` | Pula o estágio 4; tickets e testes usam a spec no lugar do design. |
-| `--economico` ou `--economy` | Usa a coluna "econômico" do roteamento de modelos. |
-| `--pequeno` ou `--small` | Alteração pequena (até 3 tickets) num sistema existente: menos perguntas, spec curta, sem design nem pausa de custo. Testes, segurança, code review, impacto e gate continuam iguais. |
-
-### Durante o pipeline
-
-Digite na conversa:
-
-| Comando | O que faz |
-|---|---|
-| `status` | Tabela dos subagentes rodando (ticket, modelo, tempo, orçamento) e o estágio ou a onda atual. |
-| `continuar` ou `continue` | Depois de `/compact`: relê o `state.md` e segue do próximo passo. Depois de `/clear` (mais barato), use `/molbytes:molbytes-scaffold continuar`. |
-| `aprovado` ou `approved`, ou o que mudar | Resposta às pausas: spec (estágio 2), plano e custo (6) e code review (10). |
-
-Recomendados do Claude Code: `/model sonnet` na sessão principal (os
-estágios pesados já usam opus nos subagentes) e, nos pontos que a skill avisa
-(fim dos estágios 2, 5, 8 e 9 e de cada onda do 7), `/clear` seguido de
-`/molbytes:molbytes-scaffold continuar`: a sessão recomeça leve, pelo
-`state.md`. `/compact` também serve, mas custa mais.
-
-### Outras plataformas
-
-| Plataforma | Instalar | Rodar |
-|---|---|---|
-| Codex | copiar a skill e `adapters/codex/agents/` | `$molbytes-scaffold <descrição>` |
-| Gemini CLI | `gemini extensions install ./MolBytes.Scaffold/adapters/gemini-cli` | `/molbytes-scaffold <descrição>` |
-| Cursor | plugin pela URL do repositório, ou cópia manual | `/molbytes-scaffold <descrição>` |
-
-Os adaptadores são novos na v0.14.0 e ainda não rodaram um projeto real
-nessas plataformas. Passo a passo em [INSTALL.pt-BR.md](INSTALL.pt-BR.md).
-
-Outras formas de instalar e pré-requisitos (Docker): [INSTALL.pt-BR.md](INSTALL.pt-BR.md). Histórico: [CHANGELOG.md](CHANGELOG.md). Cada salvaguarda e quanto ela segura: [SALVAGUARDAS.md](SALVAGUARDAS.md).
+</details>
 
 ## Estrutura
 
-```
-.claude-plugin/
-  plugin.json                   # manifesto do plugin (autor, versão, licença)
-  marketplace.json              # permite instalar com /plugin
-.codex-plugin/plugin.json       # plugin do Codex (gerado)
-.cursor-plugin/                 # plugin e marketplace do Cursor (gerados)
-skills/molbytes-scaffold/
-  SKILL.md                      # orquestrador
-  references/
-    stages.md                   # instruções de cada estágio
-    model-routing.md            # qual modelo em cada estágio/ticket
-    security.md                 # ameaças, código seguro, auditoria, rescan
-    watchdog.md                 # limites, orçamento de tempo, reexecução
-    state-template.md           # modelo do .project/state.md
-    documentos.md               # pasta de documentos: interna ou externa
-    alteracao.md                # alteração de sistema existente e sua documentação
-    mapa-codigo.md              # mapa do código: onde fica cada coisa, em dia pelo diff
-    historico.md                # histórico das rodadas: quando e por que o sistema mudou
-    plano-de-teste.md           # plano de teste, execução, correção automática
-    extensoes.md                # contrato das skills de extensão
-    plataformas.md              # Claude Code, Codex, Gemini CLI, Cursor: níveis e comandos
-agents/
-  scaffold-*.md                 # 8 subagentes (formato Claude Code, fonte dos adaptadores)
-adapters/
-  build.py                      # gera os adaptadores a partir de skills/ e agents/
-  codex/agents/                 # subagentes em TOML
-  gemini-cli/                   # extensão: skill, comando e um subagente por nível
-  cursor/agents/                # subagentes com model: inherit
-```
+| Caminho | Conteúdo |
+|---|---|
+| [Skill](skills/molbytes-scaffold/SKILL.md) | Instruções do orquestrador. |
+| [Estágios](skills/molbytes-scaffold/references/stages.md) e [referências](skills/molbytes-scaffold/references/) | Fluxo, roteamento, estado, testes, segurança e extensões. |
+| [Scripts](skills/molbytes-scaffold/scripts/) | Ferramentas de ondas, retomada, registros e arquivamento. |
+| [Agentes](agents/) | Definições de origem dos oito subagentes. |
+| [Testes](tests/) e [CI](.github/workflows/check.yml) | Verificação dos scripts e dos adaptadores. |
+| [Manifesto Claude Code](.claude-plugin/plugin.json) | Versão, autoria e metadados de origem. |
+| [Adaptadores](adapters/) | Saídas geradas para [Codex](adapters/codex/), [Gemini CLI](adapters/gemini-cli/) e [Cursor](adapters/cursor/). |
 
-Depois de mudar `skills/`, `agents/` ou a versão em `.claude-plugin/plugin.json`,
-rode `python adapters/build.py`; `python adapters/build.py --check` falha se
-algum adaptador estiver desatualizado.
+Edite as fontes em skills, agents e no manifesto Claude Code. Em seguida,
+rode [o gerador](adapters/build.py) e confira as saídas.
+
+    python adapters/build.py
+    python adapters/build.py --check
 
 ## Status
 
-v0.29.0, em evolução: os ajustes da v0.10 em diante vieram de execuções reais
-no Claude Code, a mais recente (v0.17.0) alterando um sistema existente. O
-mapa do código (v0.18.0), o histórico das rodadas (v0.19.0) e o impacto
-fora do diff (v0.20.0), a trava dos testes (v0.21.0) e o script do
-runs.log, o aviso de ondas finas e o reconhecimento (v0.23.0), a quarentena e trava dos testes da base (v0.24.0), o ponto de compactação por contexto alto (v0.25.0), o replano do estágio 7 por script (v0.26.0) e o fechamento da onda por script (v0.27.0) ainda não
-rodaram num projeto real, nem os adaptadores de Codex, Gemini CLI e Cursor.
-Não substitui um pentest profissional antes de processar pagamentos reais.
+A versão atual é a v0.29.0. O pipeline tem histórico de uso em projetos reais
+no Claude Code. O CI verifica os scripts e a geração dos adaptadores. Veja
+os [guias por plataforma](INSTALL.pt-BR.md), as
+[salvaguardas](SALVAGUARDAS.md) e o [histórico de versões](CHANGELOG.md).
+Antes de processar pagamentos reais, planeje um pentest profissional.
 
 ## Autor
 

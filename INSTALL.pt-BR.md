@@ -12,7 +12,35 @@ Palavras e flags digitadas valem em português ou inglês (`continuar` ou
 com barra tem um nome só, em inglês. As instruções da skill e os arquivos que
 ela cria são em português.
 
+## Pré-requisitos
+
+- Confira se o Git está disponível com `git --version`. O pipeline usa Git para registrar os estágios.
+- Antes do estágio 6, confira o Python com `python --version`. O script de ondas usa Python 3.8+ e tem a alternativa Docker descrita abaixo.
+- Antes da auditoria do estágio 9, abra o Docker Desktop ou inicie o serviço Docker e confira com `docker info`.
+
+### Pré-requisito: imagens Docker
+
+Com o Docker Desktop aberto, baixe uma vez (PowerShell):
+
+    docker pull zricethezav/gitleaks:v8.30.1
+    docker pull semgrep/semgrep:1.178.0
+    docker pull aquasec/trivy:0.74.0
+    docker pull python:3.12-slim
+
+São as versões fixadas em `references/security.md` (parte C). O projeto é
+montado somente leitura nos containers, e o semgrep roda sem enviar métricas.
+
+As ondas do estágio 6 saem de `scripts/ondas.py` (Python 3.8+, só biblioteca
+padrão). Sem Python instalado, a skill roda o script na imagem
+`python:3.12-slim` acima; sem nenhum dos dois, o orquestrador monta as ondas e
+as confere por uma lista de verificação.
+
+Isso continua não substituindo um pentest profissional antes de processar
+pagamentos reais.
+
 ## Claude Code
+
+Confira os [pré-requisitos](#pré-requisitos) para gerar as ondas e rodar a auditoria.
 
 Há três formas de instalar.
 
@@ -56,14 +84,16 @@ Copie as pastas `skills/` e `agents/` para dentro de `.claude/` na raiz do
 projeto (ex.: `<pasta-do-projeto>/.claude/skills/` e `.claude/agents/`).
 Vantagem: a skill vai junto no git do projeto.
 
-### Usar
+### Verificar e rodar
 
 1. Abra o Claude Code na pasta do projeto.
 2. Confira que os subagentes foram carregados: em `/plugin` → Installed, ou
    pergunte ao Claude "liste os subagentes scaffold disponíveis".
-3. Rode (como plugin, use `/molbytes:molbytes-scaffold`):
+3. Na instalação por plugin, rode o primeiro comando.
 
-       /molbytes-scaffold Sistema PDV para restaurante: terminal, cozinha, admin, offline-first, Stripe e PIX
+       /molbytes:molbytes-scaffold Agenda para clínicas
+
+   Para a cópia manual, use `/molbytes-scaffold Agenda para clínicas`.
 
 4. Responda o grill-me, aprove a spec, aprove o plano de implementação
    (estágio 6) e aprove o code review no final.
@@ -82,6 +112,10 @@ Vale para todas as plataformas: sessão principal no modelo médio.
 
 ## Codex
 
+Confira os [pré-requisitos](#pré-requisitos) para gerar as ondas e rodar a auditoria.
+
+### Instalar
+
 Adaptador novo na v0.14.0, ainda sem execução real no Codex. Copie a skill
 e os subagentes (bash; no Windows, Git Bash):
 
@@ -99,9 +133,13 @@ com Claude Code:
 
 Os perfis dos subagentes continuam por cópia, como acima.
 
-Usar: abra o Codex na pasta do projeto e rode
+### Verificar e rodar
 
-    $molbytes-scaffold Sistema PDV para restaurante: terminal, cozinha, admin, offline-first, Stripe e PIX
+Abra uma sessão do Codex na pasta do projeto. Confira a skill
+`$molbytes-scaffold` e peça a lista de agentes `scaffold-*`. Com a skill
+e os agentes carregados, rode o primeiro comando.
+
+    $molbytes-scaffold Agenda para clínicas
 
 Os subagentes não fixam modelo: o orquestrador passa o de cada nível
 (`gpt-6-luna`, `gpt-6.1-sol`, `gpt-6-astra`). Se quiser outros, diga no
@@ -112,6 +150,10 @@ do projeto, abra o Codex com `--add-dir <pasta>`. No estágio 9 o Codex pede
 aprovação para rodar o Docker fora do sandbox.
 
 ## Gemini CLI
+
+Confira os [pré-requisitos](#pré-requisitos) para gerar as ondas e rodar a auditoria.
+
+### Instalar
 
 Adaptador novo na v0.14.0, ainda sem execução real no Gemini CLI. Desde junho
 de 2026 o Gemini CLI só atende chave de API paga e Code Assist
@@ -126,16 +168,23 @@ A extensão fica em `adapters/gemini-cli/` (skill, comando e subagentes):
 Para atualizar, rode `git pull` no clone, depois
 `gemini extensions update molbytes` e reinicie o Gemini CLI.
 
-Usar: abra o Gemini CLI na pasta do projeto e rode
+### Verificar e rodar
 
-    /molbytes-scaffold Sistema PDV para restaurante: terminal, cozinha, admin, offline-first, Stripe e PIX
+Abra o Gemini CLI na pasta do projeto e confira os agentes `scaffold-*`
+em `/agents list`. Em seguida, rode o primeiro comando.
+
+    /molbytes-scaffold Agenda para clínicas
 
 O Gemini CLI não escolhe modelo por chamada, então há um subagente por nível
 (`scaffold-implementer-leve`, `-medio`, `-forte` etc., em `flash-lite`,
-`flash` e `pro`). Confira com `/agents list`. Para gravar documentos fora do
+`flash` e `pro`). Para gravar documentos fora do
 projeto: `/directory add <pasta>`.
 
 ## Cursor
+
+Confira os [pré-requisitos](#pré-requisitos) para gerar as ondas e rodar a auditoria.
+
+### Instalar
 
 Adaptador novo na v0.14.0, ainda sem execução real no Cursor.
 
@@ -155,7 +204,14 @@ Agents → Third-Party Imports). Se você já tem a cópia manual do Claude Code
 a skill aparece no Cursor; os agentes de `~/.cursor/agents/` têm prioridade
 sobre os de `~/.claude/agents/`.
 
-Usar: `/molbytes-scaffold <descrição>` no chat do agente. Os subagentes usam
+### Verificar e rodar
+
+Abra o projeto no Cursor e confirme que a skill e os agentes `scaffold-*`
+foram carregados. Rode o primeiro comando no chat do agente.
+
+    /molbytes-scaffold Agenda para clínicas
+
+Os subagentes usam
 `model: inherit`; o orquestrador informa o modelo de cada nível ao lançar.
 Para gravar documentos fora do projeto, acrescente a pasta ao workspace.
 
@@ -244,26 +300,6 @@ Claude Code. Espere ajustes a cada projeto. Ajuste modelos em
 `references/model-routing.md` com base em `.project/model-log.md`.
 
 Histórico de versões: [CHANGELOG.md](CHANGELOG.md).
-
-## Pré-requisito: imagens Docker
-
-Com o Docker Desktop aberto, baixe uma vez (PowerShell):
-
-    docker pull zricethezav/gitleaks:v8.30.1
-    docker pull semgrep/semgrep:1.178.0
-    docker pull aquasec/trivy:0.74.0
-    docker pull python:3.12-slim
-
-São as versões fixadas em `references/security.md` (parte C). O projeto é
-montado somente leitura nos containers, e o semgrep roda sem enviar métricas.
-
-As ondas do estágio 6 saem de `scripts/ondas.py` (Python 3.8+, só biblioteca
-padrão). Sem Python instalado, a skill roda o script na imagem
-`python:3.12-slim` acima; sem nenhum dos dois, o orquestrador monta as ondas e
-as confere por uma lista de verificação.
-
-Isso continua não substituindo um pentest profissional antes de processar
-pagamentos reais.
 
 ## Recomendados (opcional)
 

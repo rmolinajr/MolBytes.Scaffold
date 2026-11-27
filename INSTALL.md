@@ -13,7 +13,36 @@ Typed words and flags work in English or Brazilian Portuguese (`continue` or
 Slash commands have one name, in English. The skill's instructions and the
 files it creates are in Brazilian Portuguese.
 
+## Prerequisites
+
+- Check that Git is available with `git --version`. The pipeline uses Git to record each stage.
+- Before stage 6, check Python with `python --version`. The wave script uses Python 3.8+ and can also run in Docker as described below.
+- Before the stage 9 audit, start Docker Desktop or the Docker service and check it with `docker info`.
+
+### Prerequisite: Docker images
+
+With Docker Desktop running, pull these once (PowerShell):
+
+    docker pull zricethezav/gitleaks:v8.30.1
+    docker pull semgrep/semgrep:1.178.0
+    docker pull aquasec/trivy:0.74.0
+    docker pull python:3.12-slim
+
+These are the versions pinned in `references/security.md` (part C). The
+project is mounted read-only in the containers, and semgrep runs without
+sending metrics.
+
+The stage 6 waves come from `scripts/ondas.py` (Python 3.8+, standard library
+only). Without Python installed, the skill runs the script in the
+`python:3.12-slim` image above; with neither, the orchestrator builds the
+waves and checks them against a checklist.
+
+This still does not replace a professional pentest before processing real
+payments.
+
 ## Claude Code
+
+Check the [prerequisites](#prerequisites) for generating waves and running the audit.
 
 There are three ways to install it.
 
@@ -58,14 +87,16 @@ Copy the `skills/` and `agents/` folders into `.claude/` at the project root
 (e.g. `<project-folder>/.claude/skills/` and `.claude/agents/`).
 Advantage: the skill travels with the project's git.
 
-### Use
+### Verify and run
 
 1. Open Claude Code in the project folder.
 2. Check that the subagents were loaded: under `/plugin` → Installed, or ask
    Claude "list the available scaffold subagents".
-3. Run it (as a plugin, use `/molbytes:molbytes-scaffold`):
+3. For the plugin installation, run the first command.
 
-       /molbytes-scaffold POS system for restaurants: terminal, kitchen, admin, offline-first, Stripe and PIX
+       /molbytes:molbytes-scaffold Clinic scheduling
+
+   For a manual installation, use `/molbytes-scaffold Clinic scheduling`.
 
 4. Answer the grill-me, approve the spec, approve the implementation plan
    (stage 6) and approve the code review at the end.
@@ -85,6 +116,10 @@ session on the medium model.
 
 ## Codex
 
+Check the [prerequisites](#prerequisites) for generating waves and running the audit.
+
+### Install
+
 Adapter new in v0.14.0, not yet tested on a real project in Codex. Copy the
 skill and the subagents (bash; on Windows, Git Bash):
 
@@ -101,9 +136,13 @@ To install the skill in Codex with support for Claude Code-compatible marketplac
 
 Copy the subagent profiles as shown above.
 
-Use: open Codex in the project folder and run
+### Verify and run
 
-    $molbytes-scaffold POS system for restaurants: terminal, kitchen, admin, offline-first, Stripe and PIX
+Open a Codex session in the project folder. Check for the
+`$molbytes-scaffold` skill and ask for the list of `scaffold-*` agents.
+With the skill and agents loaded, run the first command.
+
+    $molbytes-scaffold Clinic scheduling
 
 The subagents don't pin a model: the orchestrator passes the one for each
 tier (`gpt-6-luna`, `gpt-6.1-sol`, `gpt-6-astra`). If you want others, say so
@@ -112,6 +151,10 @@ outside the project, open Codex with `--add-dir <folder>`. In stage 9 Codex
 asks for approval to run Docker outside the sandbox.
 
 ## Gemini CLI
+
+Check the [prerequisites](#prerequisites) for generating waves and running the audit.
+
+### Install
 
 Adapter new in v0.14.0, not yet tested on a real project in Gemini CLI. Since
 June 2026 Gemini CLI only serves paid API keys and Code Assist
@@ -126,16 +169,23 @@ The extension lives in `adapters/gemini-cli/` (skill, command and subagents):
 To update, run `git pull` in the clone, run `gemini extensions update molbytes`,
 and restart Gemini CLI.
 
-Use: open Gemini CLI in the project folder and run
+### Verify and run
 
-    /molbytes-scaffold POS system for restaurants: terminal, kitchen, admin, offline-first, Stripe and PIX
+Open Gemini CLI in the project folder and check the `scaffold-*` agents
+with `/agents list`. Then run the first command.
+
+    /molbytes-scaffold Clinic scheduling
 
 Gemini CLI doesn't choose a model per call, so there is one subagent per tier
 (`scaffold-implementer-leve`, `-medio`, `-forte` etc., on `flash-lite`,
-`flash` and `pro`). Check with `/agents list`. To write documents outside the
+`flash` and `pro`). To write documents outside the
 project: `/directory add <folder>`.
 
 ## Cursor
+
+Check the [prerequisites](#prerequisites) for generating waves and running the audit.
+
+### Install
 
 Adapter new in v0.14.0, not yet tested on a real project in Cursor.
 
@@ -155,7 +205,14 @@ Agents → Third-Party Imports). If you already have the Claude Code manual
 copy, the skill shows up in Cursor; agents in `~/.cursor/agents/` take
 precedence over those in `~/.claude/agents/`.
 
-Use: `/molbytes-scaffold <description>` in the agent chat. The subagents use
+### Verify and run
+
+Open the project in Cursor and confirm that the skill and the
+`scaffold-*` agents loaded. Run the first command in the agent chat.
+
+    /molbytes-scaffold Clinic scheduling
+
+The subagents use
 `model: inherit`; the orchestrator states each tier's model when it launches
 them. To write documents outside the project, add the folder to the
 workspace.
@@ -249,27 +306,6 @@ Claude Code. Expect adjustments with each project. Tune models in
 `references/model-routing.md` based on `.project/model-log.md`.
 
 Version history: [CHANGELOG.md](CHANGELOG.md) (in Portuguese).
-
-## Prerequisite: Docker images
-
-With Docker Desktop running, pull these once (PowerShell):
-
-    docker pull zricethezav/gitleaks:v8.30.1
-    docker pull semgrep/semgrep:1.178.0
-    docker pull aquasec/trivy:0.74.0
-    docker pull python:3.12-slim
-
-These are the versions pinned in `references/security.md` (part C). The
-project is mounted read-only in the containers, and semgrep runs without
-sending metrics.
-
-The stage 6 waves come from `scripts/ondas.py` (Python 3.8+, standard library
-only). Without Python installed, the skill runs the script in the
-`python:3.12-slim` image above; with neither, the orchestrator builds the
-waves and checks them against a checklist.
-
-This still does not replace a professional pentest before processing real
-payments.
 
 ## Recommended (optional)
 
