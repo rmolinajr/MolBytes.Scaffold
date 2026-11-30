@@ -2,7 +2,7 @@
 
 Todas as mudanças relevantes do molbytes.scaffold.
 
-## Unreleased
+## v0.30.0
 
 - Registra um ID por tentativa no log e associa resultados sobrepostos ao
   lançamento certo. Mantém a leitura dos registros antigos.

@@ -202,7 +202,7 @@ Edit the sources in skills, agents and the Claude Code manifest. Then run
 
 ## Status
 
-The current release is v0.29.0. The pipeline has a history of real projects
+The current release is v0.30.0. The pipeline has a history of real projects
 in Claude Code. CI checks the scripts and the generated adapters. See the
 [platform guides](INSTALL.md), [safeguards](SALVAGUARDAS.md) and
 [release history](CHANGELOG.md). Plan a professional pentest before processing
