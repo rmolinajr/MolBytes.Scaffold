@@ -292,7 +292,11 @@ lenta). **Espere aprovação explícita** antes do estágio 7, o mais caro (com
 `--pequeno`, mostre o plano em uma linha e siga; ver `alteracao.md`). Se o
 usuário pedir, rebaixe tickets (na `classificacao.json`, registrando em
 `model-log.md`, ver `model-routing.md`) ou aplique `--economico` e reenvie ao
-router; depois rode o script de novo.
+router; depois rode o script de novo. Aprovado, feche o 6 antes de lançar a
+onda 1: marque o item, reescreva o Próximo passo para a onda 1, rode
+`validar-estado.py <documentos> transicao 6 7` e commite. Com o 6 ainda em
+pausa no `state.md`, uma sessão limpa retomaria pedindo a aprovação de novo,
+com a onda já rodando.
 
 ## 7. implement → scaffold-implementer (paralelo por onda)
 

@@ -40,6 +40,36 @@ SEP = " | "
 ID = r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}"
 
 
+# Primeiro estágio de cada papel. O START recusa o papel enquanto o `state.md` não fechou
+# o estágio anterior: numa execução real, a onda 1 saiu com o 6 ainda "em pausa de
+# aprovação" no estado, e uma sessão limpa retomaria pedindo a aprovação de novo.
+# Arquiteto e testador ficam de fora: o mapa do código e a sondagem rodam cedo.
+ESTAGIO_DO_PAPEL = {"designer": 4, "planner": 5, "router": 6, "implementer": 7, "security": 9, "reviewer": 10}
+
+
+def conferir_estagio(pasta: Path, agente: str, ticket: str) -> None:
+    papel = re.search(r"scaffold-([a-z]+)$", agente.strip())
+    primeiro = ESTAGIO_DO_PAPEL.get(papel[1]) if papel else None
+    if primeiro is None or not (pasta / "state.md").exists():
+        return
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("validar_estado", Path(__file__).with_name("validar-estado.py"))
+        validar = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(validar)
+        proximo = validar.proximo_estagio(pasta)
+    except Exception:
+        return
+    # Trabalho do próprio estágio aberto (`4-fix-design`: correção do protótipo antes da aprovação).
+    if proximo is not None and proximo < primeiro and not re.match(rf"{proximo}(?!\d)", ticket.strip()):
+        raise ValueError(
+            f"o state.md ainda está no estágio {proximo} e {agente} é do estágio {primeiro}. "
+            f"Feche o estágio {proximo} antes de lançar (marque o item, reescreva o Próximo passo, "
+            f"rode validar-estado.py transicao e commite). Trabalho do próprio estágio {proximo} leva o "
+            f"número dele no ticket (`{proximo}-<descrição>`). Se o estágio {proximo} já fechou, o checklist "
+            f"está fora do modelo: o validador lê só os itens da seção `## Estágios`")
+
+
 def agora() -> datetime:
     return datetime.now(timezone.utc).replace(microsecond=0)
 
@@ -222,6 +252,7 @@ def main(args: list) -> int:
                 return 2
             tentativa = opcoes["--id"] if opcoes["--id"] is not None else uuid4().hex
             nova = linha_start(agora(), *soltos, tentativa=tentativa)
+            conferir_estagio(pasta, soltos[0], soltos[1])
             pasta.mkdir(parents=True, exist_ok=True)
         elif comando == "end":
             sem_tokens = "--sem-tokens" in resto

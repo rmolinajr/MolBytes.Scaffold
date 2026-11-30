@@ -31,7 +31,7 @@ ESTAGIOS = {
     "assign-to-agents": 6, "implement": 7, "tests": 8, "security": 9,
     "code-review": 10, "final": 11,
 }
-ID_CICLO = r"R[0-9]+[a-z]"
+ID_CICLO = r"R[0-9]+[a-z][0-9]*"
 TITULO_CICLO = rf"(?:ciclo\b|rodada\b|{ID_CICLO}\b)"
 CHECKLIST = re.compile(
     rf"^#{{2,6}}[ \t]+(?P<cabecalho>{TITULO_CICLO}[^\n]*)"
@@ -68,6 +68,23 @@ def numero_estagio(valor: str) -> int:
     return numero
 
 
+def ordem_ciclo(ciclo: str) -> tuple:
+    """`r4c` < `r5b` < `r5b1` < `r5b2` < `r10a`."""
+    numero, letra, parte = re.fullmatch(r"r(\d+)([a-z])(\d*)", ciclo).groups()
+    return int(numero), letra, int(parte or 0)
+
+
+def proximo_estagio(pasta: Path) -> int | None:
+    """Próximo estágio pelo checklist do `state.md`; None sem estado legível ou com todos marcados."""
+    relatorio = {"bloqueios": [], "inconclusivos": []}
+    try:
+        estado = texto(pasta / "state.md")
+    except (OSError, UnicodeError):
+        return None
+    marcas, _ = ler_checklist(estado, relatorio)
+    return ler_estado(estado, marcas, relatorio)[0]
+
+
 def ler_checklist(estado: str, relatorio: dict) -> tuple[dict[int, bool], int]:
     secao = re.search(
         rf"^##[ \t]+Est[aá]gios?[ \t]*$([\s\S]*?)(?=^#[ \t]|^##[ \t]+(?![ \t]|{TITULO_CICLO})|\Z)",
@@ -93,6 +110,12 @@ def ler_checklist(estado: str, relatorio: dict) -> tuple[dict[int, bool], int]:
             ciclo_atual = ciclo
             inicio_ciclo.setdefault(ciclo, posicao)
         eventos.append((ciclo, item))
+
+    # Ciclo com nome (R4c, R5b2): vale o mais novo pelo nome, não o último no arquivo.
+    # O fechamento de um ciclo pode ser gravado depois do primeiro item do seguinte.
+    nomeados = [c for c in inicio_ciclo if isinstance(c, str)]
+    if isinstance(ciclo_atual, str) and nomeados:
+        ciclo_atual = max(nomeados, key=ordem_ciclo)
 
     marcas = {}
     for ciclo, item in eventos:

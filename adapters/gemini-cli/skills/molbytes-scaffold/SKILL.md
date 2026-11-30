@@ -80,6 +80,10 @@ sem subagente, e lê o topo no começo de cada rodada nova.
   e depois faça
   `git add` + `git commit -m "scaffold(N): <estágio>"` (no modo externo, nos
   dois repositórios: documentos e, se houve mudança de código, projeto).
+  Num estágio com pausa, ele só termina na aprovação: o commit de antes da
+  pausa não fecha. Aprovado, feche-o assim antes de lançar qualquer subagente
+  do estágio seguinte. O `runlog.py start` recusa o papel cujo estágio o
+  `state.md` ainda não abriu.
 - Se o repositório não tiver git, rode `git init` antes do estágio 1. No modo
   alteração, sem git, sem commit ou com alterações não commitadas, siga
   "Ponto de partida" em `references/alteracao.md` antes de gravar o

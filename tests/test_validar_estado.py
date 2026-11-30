@@ -103,6 +103,15 @@ class Validador(unittest.TestCase):
                 self.assertEqual(self.verificar("retomar")["proximo_estagio"], 7)
                 self.verificar("transicao", "6", "7")
 
+    def test_ciclo_subdividido_vale_o_mais_novo_pelo_nome(self):
+        # Um ciclo dividido (R5b1, R5b2) e o fechamento do anterior gravado depois do
+        # primeiro item do novo: vale o mais novo pelo nome, não o último no arquivo.
+        self.gravar("state.md", "## Estágios\n- [x] 1 a 4\n- [x] 5 a 11 R5a\n- [x] 5 a 10 R5b1\n"
+                                "- [x] 5 tickets R5b2 — 38\n- [x] 11 final R5b1 — gate\n"
+                                "\n## Próximo passo\nR5b2 — estágio 6.\n")
+        self.assertEqual(self.verificar("retomar")["proximo_estagio"], 6)
+        self.verificar("transicao", "5", "6")
+
     def test_retomar_exige_proximo_passo_do_ciclo_atual(self):
         estado = ("## Estágios\n- [x] 1 a 4\n### Ciclo R4a\n- [x] 5 a 11\n"
                   "### Próximo passo\nEncerrar o ciclo.\n### Ciclo R4b\n- [x] 5 a 6\n")

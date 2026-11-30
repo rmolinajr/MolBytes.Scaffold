@@ -8,6 +8,12 @@ Todas as mudanças relevantes do molbytes.scaffold.
   lançamento certo. Mantém a leitura dos registros antigos.
 - Confere a retomada, as transições e as condições verificáveis do gate final
   com um script que lê os artefatos da rodada.
+- Um estágio com pausa só fecha na aprovação. O `runlog.py start` recusa o
+  papel cujo estágio o `state.md` ainda não abriu: numa execução real, uma onda
+  saiu com o estágio anterior ainda em pausa no estado, e a retomada pediria a
+  aprovação de novo.
+- O validador reconhece ciclos subdivididos (`R5b1`, `R5b2`) e usa o mais novo
+  pelo nome, mesmo quando o fechamento do anterior vem depois no arquivo.
 
 ## v0.29.0
 

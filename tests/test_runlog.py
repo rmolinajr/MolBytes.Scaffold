@@ -23,6 +23,56 @@ T1 = datetime(2026, 11, 7, 14, 19, 50, tzinfo=timezone.utc)
 START = "2026-11-07T14:05:54+00:00 | START | scaffold-implementer | BE-091 | medio/sonnet | orçamento 25\n"
 
 
+class TestEstagioDoAgente(unittest.TestCase):
+    def rodar(self, estado, agente):
+        with tempfile.TemporaryDirectory() as pasta:
+            if estado is not None:
+                pathlib.Path(pasta, "state.md").write_text(estado, encoding="utf-8")
+            saida = io.StringIO()
+            with redirect_stdout(saida):
+                codigo = runlog.main([pasta, "start", agente, "BE-091", "medio/sonnet", "25"])
+            log = pathlib.Path(pasta, "runs.log")
+            return codigo, saida.getvalue(), log.read_text(encoding="utf-8") if log.exists() else ""
+
+    def test_start_recusa_agente_de_estagio_que_o_state_ainda_nao_abriu(self):
+        # O plano do 6 foi aprovado e a onda 1 lançada sem fechar o 6 no state.md:
+        # uma sessão limpa retomaria pedindo a aprovação de novo.
+        for estado, agente, aberto in (
+            ("## Estágios\n- [x] 1 a 5\n- [ ] 6 assign-to-agents\n", "scaffold-implementer", 6),
+            ("## Estágios\n- [x] 1 a 3\n- [ ] 4 design\n", "scaffold-planner", 4),
+            ("## Estágios\n- [x] 1 a 8\n", "scaffold-reviewer", 9),
+            ("## Estágios\n- [x] 1 a 7\n", "molbytes:scaffold-security", 8),
+        ):
+            with self.subTest(agente=agente):
+                codigo, saida, log = self.rodar(estado, agente)
+                self.assertEqual(codigo, 1, saida)
+                self.assertIn(f"estágio {aberto}", saida)
+                self.assertEqual(log, "")
+
+    def test_start_aceita_agente_do_estagio_aberto_ou_posterior(self):
+        for estado, agente in (
+            ("## Estágios\n- [x] 1 a 6\n", "scaffold-implementer"),
+            ("## Estágios\n- [x] 1 a 5\n", "scaffold-router"),
+            ("## Estágios\n- [x] 1 a 9\n", "scaffold-implementer"),
+            ("## Estágios\n- [x] 1 a 11\n", "scaffold-implementer"),
+            ("## Estágios\n- [x] 1\n", "scaffold-architect"),
+            ("## Estágios\n- [x] 1 a 2\n", "scaffold-tester"),
+            ("Flags: --sem-design\n## Estágios\n- [x] 1 a 3\n", "scaffold-planner"),
+            (None, "scaffold-implementer"),
+        ):
+            with self.subTest(estado=estado, agente=agente):
+                codigo, saida, _ = self.rodar(estado, agente)
+                self.assertEqual(codigo, 0, saida)
+
+    def test_start_aceita_trabalho_rotulado_com_o_estagio_aberto(self):
+        # Correção do protótipo dentro do estágio 4, antes da aprovação.
+        with tempfile.TemporaryDirectory() as pasta:
+            pathlib.Path(pasta, "state.md").write_text("## Estágios\n- [x] 1 a 3\n", encoding="utf-8")
+            with redirect_stdout(io.StringIO()):
+                codigo = runlog.main([pasta, "start", "scaffold-implementer", "4-fix-design", "medio/sonnet", "25"])
+            self.assertEqual(codigo, 0)
+
+
 class TestLinhas(unittest.TestCase):
     def test_start_no_formato(self):
         linha = runlog.linha_start(T0, "scaffold-implementer", "BE-091", "medio/sonnet", "25")
