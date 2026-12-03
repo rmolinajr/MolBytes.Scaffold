@@ -128,7 +128,8 @@ Gere dois tipos de arquivo:
   longa). É o que o router e o orquestrador leem.
 - `.project/tickets/<id>.md`: **um arquivo por ticket**, autossuficiente, com a
   descrição, os critérios, os testes e os **trechos da spec, do design e dos
-  riscos que o ticket usa** (copiados, não referenciados). Do pipeline, o
+  riscos que o ticket usa** (copiados, não referenciados; o `ondas.py` do
+  estágio 6 avisa quando um id de regra citado não traz a frase). Do pipeline, o
   implementador lê só este arquivo e o `regras-implementacao.md` (estágio 7).
   Máximo de ~4 mil caracteres por ticket.
 
@@ -248,7 +249,8 @@ das dependências em que nenhum outro toca os mesmos arquivos (um diretório
 conflita com o que está dentro dele). Cada onda leva `suite`: `completa` a
 cada 5 ondas e na última, `area` nas outras (verificação de fim de onda,
 estágio 7). A saída é um resumo curto: use-o no plano, sem abrir o
-`agent-map.json`.
+`agent-map.json`. As linhas `aviso:` (como regra citada sem a frase) vão ao
+usuário com o plano.
 
 Com erro, o script não grava nada e sai com código 1. Erro de classificação:
 reenvie ao router com as linhas de erro. Erro do índice (dependência que não
@@ -284,7 +286,12 @@ verificação de fim de onda inteira por um ticket.
 
 **Modo alteração, testes da base:** liste ao usuário os `testes_alterados` de
 todos os tickets (arquivo e motivo). Aprovado o plano, eles podem mudar; o
-resto dos testes da base fica travado (`alteracao.md`, passo 5).
+resto dos testes da base fica travado (`alteracao.md`, passo 5). Antes da
+pausa, rode `scripts/travados-afetados.py <documentos>` e mostre ao usuário
+cada travado achado (cita um tipo dos `arquivos` do ticket e não está em
+`testes_alterados`): entra em `testes_alterados` com o motivo ou é descartado
+com motivo. A medição do estágio 5 foi pulada em muitas rodadas reais, e o
+travado só aparecia quebrado no estágio 7.
 
 Mostre ao usuário: total de tickets, quantos em cada nível (forte/medio/leve), número de
 ondas e tempo estimado (soma dos orçamentos de `watchdog.md` pela onda mais
@@ -607,7 +614,12 @@ escreva antes `.project/tickets/<id>.md`, com até ~2 mil caracteres:
   pela falha);
 - **teste:** o que precisa passar no fim (o do item, o de reprodução ou a
   suíte da área);
-- **critério:** quando está corrigido.
+- **critério:** quando está corrigido;
+- **reconhecimento:** (só `FIX-*`) o caminho do reconhecimento (abaixo), ou
+  `dispensado: <motivo>` quando a causa foi provada por um teste ou uma saída
+  vista. O `runlog.py start` do implementador recusa o `FIX-*` sem esse campo
+  e sem `reconhecimento-<id>.md` na pasta de documentos: em execuções reais,
+  o ticket escrito sem reconhecimento trazia afirmações erradas sobre o código.
 
 O ticket de correção não entra no `tickets.yaml`. O implementador o trata
 como qualquer ticket: no prompt, o caminho dele, o de `regras-implementacao.md`
@@ -637,7 +649,8 @@ e grava:
   (o ticket depende de algo de outro ticket que não rodou?);
 - a divisão proposta, se passar dos limites do estágio 5.
 
-Escreva o ticket a partir do reconhecimento e cite-o. Registre no `runs.log`
+Escreva o ticket a partir do reconhecimento e cite-o (no ticket de correção,
+no campo **reconhecimento:**, que o `runlog.py start` exige). Registre no `runs.log`
 como `reconhecimento <id>`. Nas execuções reais, os tickets que passaram por
 reconhecimento não travaram, e os que não passaram foram os que voltaram.
 

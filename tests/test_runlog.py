@@ -248,5 +248,106 @@ class TestComando(unittest.TestCase):
             self.assertEqual([(l["tipo"], l["tentativa"]) for l in linhas], [("START", "unica"), ("END", "unica")])
 
 
+class TestTokensDepois(unittest.TestCase):
+    """Em segundo plano, o relatório chega antes do aviso de término, que traz o total."""
+
+    def rodar(self, *args):
+        saida = io.StringIO()
+        with redirect_stdout(saida):
+            codigo = runlog.main(list(args))
+        return codigo, saida.getvalue()
+
+    def preparar(self, pasta):
+        for tid in ("A-1", "A-2"):
+            self.rodar(pasta, "start", "scaffold-planner", "estágio 5", "medio/sonnet", "15", "--id", tid)
+        self.rodar(pasta, "end", "scaffold-planner", "estágio 5", "ok", "--sem-tokens", "--id", "A-1", "--nota", "x")
+        self.rodar(pasta, "end", "scaffold-planner", "estágio 5", "ok", "--sem-tokens", "--id", "A-2")
+        return pathlib.Path(pasta) / "runs.log"
+
+    def test_completa_o_end_da_tentativa_nas_duas_ordens(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            arquivo = self.preparar(pasta)
+            antes = arquivo.read_text(encoding="utf-8").splitlines()
+            codigo, texto = self.rodar(pasta, "tokens", "--id", "A-2", "48211")
+            self.assertEqual(codigo, 0, texto)
+            codigo, texto = self.rodar(pasta, "tokens", "9000", "--id", "A-1")
+            self.assertEqual(codigo, 0, texto)
+            depois = arquivo.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(depois[:2], antes[:2])
+            self.assertEqual(depois[2], antes[2].replace("| ? tokens |", "| 9000 tokens |"))
+            self.assertEqual(depois[3], antes[3].replace("| ? tokens |", "| 48211 tokens |"))
+            self.assertTrue(depois[2].endswith("| 9000 tokens | x | tentativa A-1"))
+            self.assertEqual(runlog.abertos("\n".join(depois)), [])
+
+    def test_recusa_sem_end_com_numero_ou_n_invalido(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            arquivo = self.preparar(pasta)
+            self.rodar(pasta, "start", "scaffold-planner", "estágio 5", "medio/sonnet", "15", "--id", "A-3")
+            self.assertEqual(self.rodar(pasta, "tokens", "--id", "A-2", "10")[0], 0)
+            antes = arquivo.read_bytes()
+            for args, trecho in ((("--id", "A-3", "10"), "nenhum END"),
+                                 (("--id", "A-9", "10"), "nenhum END"),
+                                 (("--id", "A-2", "11"), "já tem 10 tokens"),
+                                 (("--id", "A-1", "12k"), "inteiro"),
+                                 (("--id", "A-1", "-5"), "inteiro")):
+                with self.subTest(args=args):
+                    codigo, texto = self.rodar(pasta, "tokens", *args)
+                    self.assertEqual(codigo, 1, texto)
+                    self.assertIn(trecho, texto)
+                    self.assertEqual(arquivo.read_bytes(), antes)
+            self.assertEqual(self.rodar(pasta, "tokens", "10")[0], 2)
+
+
+class TestReconhecimento(unittest.TestCase):
+    """Ticket de correção sem reconhecimento: numa execução real, trazia afirmações erradas sobre o código."""
+
+    def rodar(self, pasta, agente="scaffold-implementer", ticket="FIX-REVIEW-3"):
+        saida = io.StringIO()
+        with redirect_stdout(saida):
+            codigo = runlog.main([pasta, "start", agente, ticket, "medio/sonnet", "25"])
+        return codigo, saida.getvalue()
+
+    def ticket(self, pasta, texto, ticket="FIX-REVIEW-3"):
+        (pathlib.Path(pasta) / "tickets").mkdir(exist_ok=True)
+        (pathlib.Path(pasta) / "tickets" / f"{ticket}.md").write_text(texto, encoding="utf-8")
+
+    def test_recusa_fix_sem_reconhecimento(self):
+        for agente in ("scaffold-implementer", "molbytes:scaffold-implementer"):
+            for texto in (None, "- **origem:** revisão\n", "- **reconhecimento:** dispensado\n",
+                          "- **reconhecimento:** dispensado: \n", "reconhecimento: pendente\n"):
+                with self.subTest(agente=agente, texto=texto), tempfile.TemporaryDirectory() as pasta:
+                    if texto is not None:
+                        self.ticket(pasta, texto)
+                    codigo, saida = self.rodar(pasta, agente)
+                    self.assertEqual(codigo, 1, saida)
+                    self.assertIn("reconhecimento-FIX-REVIEW-3.md", saida)
+                    self.assertIn("**reconhecimento:** dispensado: <motivo>", saida)
+                    self.assertFalse((pathlib.Path(pasta) / "runs.log").exists())
+
+    def test_aceita_arquivo_de_reconhecimento_na_pasta_ou_subpasta(self):
+        for relativo in ("reconhecimento-FIX-REVIEW-3.md", "r5/reconhecimento-FIX-REVIEW-3.md"):
+            with self.subTest(relativo=relativo), tempfile.TemporaryDirectory() as pasta:
+                arquivo = pathlib.Path(pasta) / relativo
+                arquivo.parent.mkdir(parents=True, exist_ok=True)
+                arquivo.write_text("# Reconhecimento\n", encoding="utf-8")
+                self.assertEqual(self.rodar(pasta)[0], 0)
+
+    def test_aceita_campo_com_caminho_ou_dispensa_com_motivo(self):
+        for texto in ("- **reconhecimento:** .project/reconhecimento-FIX-REVIEW-2.md\n",
+                      "**Reconhecimento**: `docs/rec.md`\n",
+                      "- reconhecimento: dispensado: causa provada pelo teste test_x que falha\n",
+                      "- **reconhecimento:** Dispensado — saída do build vista no log\n"):
+            with self.subTest(texto=texto), tempfile.TemporaryDirectory() as pasta:
+                self.ticket(pasta, "- **id:** FIX-REVIEW-3\n" + texto)
+                codigo, saida = self.rodar(pasta)
+                self.assertEqual(codigo, 0, saida)
+
+    def test_nao_muda_tickets_do_estagio_5_seguranca_nem_outros_agentes(self):
+        for agente, ticket in (("scaffold-implementer", "BE-001"), ("scaffold-implementer", "SECURITY-002"),
+                               ("scaffold-architect", "FIX-REVIEW-3")):
+            with self.subTest(agente=agente, ticket=ticket), tempfile.TemporaryDirectory() as pasta:
+                self.assertEqual(self.rodar(pasta, agente, ticket)[0], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

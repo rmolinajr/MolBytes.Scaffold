@@ -37,6 +37,7 @@ que já estava escrita e foi quebrada pede um nível mais forte, não mais texto
 | Modo alteração: teste que já falhava no ponto de partida não bloqueia; falha nova bloqueia | 🧪 Script | `alteracao.md` |
 | Modo alteração: suíte da base rodada duas vezes; o que oscila vai para `testes-intermitentes.txt` e não bloqueia nem gera correção; intermitente da rodada vira correção | 🧪 Script | `alteracao.md`, `plano-de-teste.md` |
 | Modo alteração: testes da base travados desde o estágio 7; mudar um exige `testes_alterados` no ticket, aprovado com o plano | 🧪 Script → 🧭 Pausa | `alteracao.md`, `plano-de-teste.md`, estágio 6, `scripts/fechar-onda.py` a cada onda |
+| Antes da pausa do 6, travado que cita um tipo dos `arquivos` de um ticket e não está em `testes_alterados` vai ao usuário (entra com motivo ou é descartado com motivo) | 🧪 Script → 🧭 Pausa | `scripts/travados-afetados.py`, estágio 6 |
 | Premissa sobre terceiros não confirmada encerra como "concluído com premissas abertas", nunca "concluído" | 🧭 Pausa | `stages.md`, estágio 11 |
 
 ## Planejamento e ondas
@@ -55,6 +56,8 @@ que já estava escrita e foi quebrada pede um nível mais forte, não mais texto
 | Suíte inteira a cada 5 ondas e na última; nas outras, só o que a onda tocou | 🧪 Script (`suite` no `agent-map.json`) + 📝 Prompt | `scripts/ondas.py`, estágio 7 |
 | Dependência só quando o ticket usa o que o outro cria, dita no ticket; ticket medido no código antes de fechar | 📝 Prompt | `agents/scaffold-planner.md`, estágio 5 |
 | Ticket do orquestrador sobre arquivo grande ou causa não provada passa por reconhecimento só de leitura | 📝 Prompt + 🔧 Ferramentas (architect sem shell) | `stages.md`, "Reconhecimento" |
+| Ticket de correção `FIX-*` só é lançado com o reconhecimento ou `dispensado: <motivo>` no campo **reconhecimento:** | 🧪 Script | `scripts/runlog.py start`, `stages.md`, "Ticket de correção" |
+| Ticket que cita um id de regra da spec sem a frase dela vira aviso no plano | 🧪 Script (aviso) → 🧭 Pausa | `scripts/ondas.py`, estágios 5 e 6 |
 
 ## Escopo do código
 
@@ -95,7 +98,7 @@ que já estava escrita e foi quebrada pede um nível mais forte, não mais texto
 | Todo subagente com modelo explícito | 📝 Prompt | `SKILL.md`, `plataformas.md` |
 | Todo subagente no `runs.log`, com orçamento de tempo; travado ou parcial vira ação | 📝 Prompt | `watchdog.md` |
 | Linha do `runs.log` com hora do relógio, minutos calculados e status da lista; turnos e motivo na nota | 🧪 Script | `scripts/runlog.py`, `watchdog.md` |
-| END com o total de tokens; sem ele, só com `--sem-tokens` dito de propósito | 🧪 Script | `scripts/runlog.py`, `watchdog.md` |
+| END com o total de tokens; sem ele, só com `--sem-tokens` dito de propósito, e o total que chega depois completa o END (`runlog.py tokens`) | 🧪 Script | `scripts/runlog.py`, `watchdog.md` |
 | START e END compartilham o ID da tentativa; sobreposição sem identificação exige conferência | 🧪 Script | `scripts/runlog.py`, `watchdog.md` |
 | END gravado tarde leva a duração medida pela plataforma (`--duracao-ms`) e a nota do atraso | 🧪 Script | `scripts/runlog.py`, `watchdog.md` |
 | Relatório entregue fecha a tentativa, mesmo com trabalho em segundo plano; turno só termina com START aberto conferido | 📝 Prompt | `watchdog.md` |
