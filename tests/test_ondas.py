@@ -3,10 +3,12 @@
     python -m unittest discover tests
 """
 import importlib.util
+import io
 import json
 import pathlib
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("ondas", RAIZ / "skills" / "molbytes-scaffold" / "scripts" / "ondas.py")
@@ -458,6 +460,62 @@ class Linha(unittest.TestCase):
         mapa = {"ondas": [{"onda": 1, "tickets": [classe("A", "forte", "auth"), classe("B")]}]}
         linhas = ondas.resumo(mapa)
         self.assertIn("- A: auth", linhas)
+
+
+SPEC = """\
+# Spec
+
+## Regras
+- **RN-01:** O estoque de um produto nunca fica negativo depois de uma venda feita
+  no mesmo dia.
+- RF-02 — Exportar o relatório mensal em CSV.
+| CA-3 | Login falha após 5 tentativas | alta |
+**D-07**: Datas gravadas em UTC.
+### RN-A2-10 - Pedidos cancelados não entram no relatório
+Texto livre que menciona RN-01 de passagem.
+"""
+
+
+class RegraSemFrase(unittest.TestCase):
+    """Numa execução real, o ticket citava o id da regra e o implementador não tinha o texto dela."""
+
+    def test_definicoes_em_lista_negrito_tabela_e_titulo(self):
+        regras = ondas.definicoes(SPEC)
+        self.assertEqual(regras["RN-01"], (4, "o estoque de um produto nunca fica negativo depois de uma ve"))
+        self.assertEqual(regras["RF-02"][1], "exportar o relatório mensal em csv")
+        self.assertEqual(regras["CA-3"][1], "login falha após 5 tentativas")
+        self.assertEqual(regras["D-07"][1], "datas gravadas em utc")
+        self.assertEqual(regras["RN-A2-10"][1], "pedidos cancelados não entram no relatório")
+
+    def test_avisa_so_regra_definida_e_sem_o_texto(self):
+        tickets = {
+            "BE-001": "Cumpre RN-01, CA-3 e RN-99.\n> **RN-01:** O  estoque de um produto\n> nunca fica negativo depois de "
+                      "uma venda feita\n",
+            "BE-002": "Critério: ver RF-02 e D-07 (datas gravadas em `UTC`).",
+            "FE-001": "Sem regra nenhuma. FIX-D-1 não é regra.",
+        }
+        avisos = ondas.regras_sem_frase(SPEC, tickets)
+        self.assertEqual(len(avisos), 2, avisos)
+        self.assertIn("tickets/BE-001.md cita CA-3 sem a frase da regra (spec.md:7: «login falha após 5 tentativas»)",
+                      avisos[0])
+        self.assertIn("tickets/BE-002.md cita RF-02", avisos[1])
+
+    def test_linha_de_comando_so_avisa_e_grava(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            p = pathlib.Path(pasta)
+            (p / "tickets.yaml").write_text(INDICE, encoding="utf-8")
+            (p / "classificacao.json").write_text(json.dumps(TODOS), encoding="utf-8")
+            (p / "spec.md").write_text(SPEC, encoding="utf-8")
+            (p / "tickets").mkdir()
+            (p / "tickets" / "BE-001.md").write_text("Cumpre RF-02.\n", encoding="utf-8")
+            (p / "tickets" / "FE-001.md").write_text("RF-02: Exportar o relatório mensal em CSV.\n", encoding="utf-8")
+            saida = io.StringIO()
+            with redirect_stdout(saida):
+                self.assertEqual(ondas.main([pasta]), 0)
+            self.assertTrue((p / "agent-map.json").exists())
+            linhas = [l for l in saida.getvalue().splitlines() if "sem a frase" in l]
+            self.assertEqual(len(linhas), 1, saida.getvalue())
+            self.assertTrue(linhas[0].startswith("aviso: tickets/BE-001.md cita RF-02"))
 
 
 if __name__ == "__main__":

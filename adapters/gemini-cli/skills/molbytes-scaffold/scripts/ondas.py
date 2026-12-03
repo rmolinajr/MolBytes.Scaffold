@@ -24,6 +24,11 @@ O resumo avisa quando há SEQUENCIA_FINA ou mais ondas seguidas de um ticket
 só: quase sempre uma cadeia de dependências de ordem, que deixa a rodada em
 série. A lista vai ao usuário com o plano.
 
+Regra citada sem a frase (só aviso): um `tickets/<id>.md` que cita um id de
+regra da `spec.md` (RN-, RF-, D-, CA-) e não traz o começo do texto dela. O
+estágio 5 pede os trechos da spec copiados, não referenciados; id sem
+definição achada na spec não avisa.
+
 Replanejar no estágio 7 (`--feitos ARQ`): quando o orquestrador parte um
 ticket, cria tickets novos (no `tickets.yaml`) ou passa do fim do mapa, as
 ondas que faltam saem daqui, e não de uma fila escrita à mão. Só os tickets
@@ -51,6 +56,44 @@ NIVEIS = {"leve": "leve", "medio": "medio", "médio": "medio", "forte": "forte",
 LIMITE_FORTE = 0.25
 SUITE_A_CADA = 5
 SEQUENCIA_FINA = 5
+REGRA = r"(?<![A-Za-z0-9-])(?:RN|RF|D|CA)-[A-Z0-9]+(?:-[A-Z0-9]+)*"
+TRECHO_REGRA = 60
+
+
+def _normal(texto: str) -> str:
+    """Minúsculas, sem negrito, crase nem citação (`>`), espaços colapsados."""
+    sem_citacao = re.sub(r"(?m)^\s*>\s?", "", texto)
+    return re.sub(r"\s+", " ", re.sub(r"\*\*|__|`|\*", "", sem_citacao)).strip().lower()
+
+
+def definicoes(spec: str) -> dict:
+    """id -> (linha, trecho normalizado) da primeira linha da spec que define a regra."""
+    achadas = {}
+    marcador = r"^\s*(?:(?:[-*+]|\d+[.)]|#+)\s+)?(\|\s*)?(?:\*\*|__)?`?"
+    for numero, linha in enumerate(spec.splitlines(), 1):
+        m = re.match(marcador + rf"({REGRA})`?(?:\*\*|__)?\s*([:|—–]|\s-\s)\s*(.*)$", linha)
+        if not m or m[2] in achadas:
+            continue
+        texto = m[4]
+        if m[1] or m[3] == "|":                      # linha de tabela: só a célula seguinte
+            texto = texto.split("|", 1)[0]
+        trecho = _normal(texto)[:TRECHO_REGRA].strip().rstrip(".;:,").strip()
+        if trecho:
+            achadas[m[2]] = (numero, trecho)
+    return achadas
+
+
+def regras_sem_frase(spec: str, tickets: dict) -> list:
+    """Avisos: ticket (id -> texto) que cita regra definida na spec sem o começo do texto dela."""
+    regras, avisos = definicoes(spec), []
+    for tid, texto in tickets.items():
+        normal = _normal(texto)
+        for rid in dict.fromkeys(re.findall(REGRA, texto)):
+            if rid in regras and regras[rid][1] not in normal:
+                numero, trecho = regras[rid]
+                avisos.append(f"tickets/{tid}.md cita {rid} sem a frase da regra (spec.md:{numero}: "
+                              f"«{trecho}»); copie o texto no ticket")
+    return avisos
 
 
 def _escalar(valor: str) -> str:
@@ -557,6 +600,14 @@ def main(args: list) -> int:
     mapa, erros, avisos = montar(indice, classificacao, requisitos,
                                  feitos=listas.get("--feitos"), fora=listas.get("--fora"),
                                  inicio=numeros.get("--a-partir", 1), max_por_onda=numeros.get("--max-por-onda"))
+    spec_arq = pasta / "spec.md"
+    if spec_arq.exists():
+        feitos, textos = set(listas.get("--feitos", [])), {}
+        for t in indice:
+            arq = pasta / "tickets" / f"{t['id']}.md"
+            if t["id"] not in feitos and arq.exists():
+                textos[t["id"]] = arq.read_text(encoding="utf-8-sig", errors="replace")
+        avisos += regras_sem_frase(spec_arq.read_text(encoding="utf-8-sig", errors="replace"), textos)
     for aviso in avisos:
         print(f"aviso: {aviso}")
     if erros:

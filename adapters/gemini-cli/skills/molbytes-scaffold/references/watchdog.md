@@ -38,6 +38,10 @@ Ao receber o resultado:
     python <skill>/scripts/runlog.py <documentos> end <agente> <ticket ou estágio> ok|parcial|travado|falhou --id <id> --tokens <N> [--turnos <N>] [--nota "<texto>"] [--duracao-ms <N>]
     (sem total na plataforma: --sem-tokens no lugar de --tokens <N>)
 
+Quando o total chega depois do END gravado com `--sem-tokens`:
+
+    python <skill>/scripts/runlog.py <documentos> tokens --id <id> <N>
+
 O script grava:
 
     <inicio ISO> | START | <agente> | <ticket ou estágio> | <nível>/<modelo> | orçamento <min> | tentativa <id>
@@ -60,7 +64,10 @@ diz por quê: grave o START que faltou antes.
 `--tokens` é o total que a plataforma mostra no resultado do subagente (ou no
 aviso de término, em segundo plano). O script não grava o END sem ele; só
 quando a plataforma não mostra total nenhum, passe `--sem-tokens`, e ele grava
-`?`. Numa execução real, um terço dos END saiu com `?`. É o dado que
+`?`. Se o total chegar depois (em segundo plano, o relatório pode vir antes
+do aviso de término), `runlog.py tokens --id <id> <N>` troca o `?` desse END
+pelo número; ele recusa END que já tem número. Numa execução real, um terço
+dos END saiu com `?`. É o dado que
 permite calibrar o roteamento por custo, não só por tempo. Grave o END de cada
 subagente assim que o resultado ou o aviso dele chegar, antes de tratar o
 próximo: numa execução real, os ENDs gravados em lote no fim da onda saíram

@@ -2,6 +2,27 @@
 
 Todas as mudanças relevantes do molbytes.scaffold.
 
+## v0.32.0
+
+- `scripts/travados-afetados.py` (estágio 6): antes da pausa de aprovação,
+  lista por ticket os testes travados que citam um tipo dos `arquivos` do
+  ticket e não estão em `testes_alterados`; cada um vai ao usuário para
+  entrar com motivo ou ser descartado com motivo. A regra de medir os testes
+  dos símbolos no estágio 5 foi quebrada em muitas rodadas reais, e o travado
+  só aparecia quebrado na implementação.
+- `runlog.py tokens --id <id> <N>` completa o END gravado com `?` quando o
+  total chega depois. Em segundo plano, o relatório do subagente pode chegar
+  antes do aviso de término, que é onde vem o total: o END sai na hora, com
+  `--sem-tokens`, e ganha o número quando o aviso chega.
+- O `ondas.py` avisa quando um ticket cita um id de regra da spec (`RN-`,
+  `RF-`, `D-`, `CA-`) sem trazer a frase dela. O ticket deve copiar os trechos
+  da spec, não referenciá-los; o aviso vai ao usuário com o plano.
+- O ticket de correção ganha o campo **reconhecimento:** (o caminho do
+  reconhecimento, ou `dispensado: <motivo>` quando a causa foi provada por um
+  teste ou uma saída vista), e o `runlog.py start` recusa o `FIX-*` sem ele.
+  Em execuções reais, o ticket escrito sem reconhecimento trazia afirmações
+  erradas sobre o código.
+
 ## v0.31.0
 
 - O relatório entregue fecha a tentativa: o END é gravado na hora, mesmo

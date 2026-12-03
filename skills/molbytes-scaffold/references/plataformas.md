@@ -26,7 +26,10 @@ quando existe, vale mais que a tabela.
   `run_in_background: true`. O aviso de término chega sozinho.
 - **Tokens:** o resultado do subagente (ou o aviso de término, em segundo
   plano) traz o uso dele, com `total_tokens`; é esse número que vai no END do
-  `runs.log`.
+  `runs.log`. Em segundo plano, o relatório do subagente pode chegar antes do
+  aviso de término, que é onde vem o total (`subagent_tokens`): grave o END
+  quando chegar o relatório (com `--sem-tokens` se ainda não houver total) e
+  complete com `runlog.py tokens --id <id> <N>` quando o aviso chegar.
 - **Limite de turnos:** `maxTurns` no frontmatter de cada agente (já vem
   definido).
 - **Tarefas em execução:** `/tasks`.

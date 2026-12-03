@@ -8,6 +8,7 @@ relógio e só aceita os status da lista. Só biblioteca padrão do Python 3.8+.
 
     python runlog.py <documentos> start <agente> <ticket> <nível>/<modelo> <orçamento min> [--id ID]
     python runlog.py <documentos> end <agente> <ticket> <ok|parcial|travado|falhou> (--tokens N | --sem-tokens) [--id ID] [--turnos N] [--nota TEXTO] [--duracao-ms N]
+    python runlog.py <documentos> tokens --id <ID> <N>
     python runlog.py <documentos> abertos
 
 `--duracao-ms` é a duração que a plataforma mediu (`durationMs` no aviso de
@@ -20,6 +21,17 @@ depois do fim": numa execução real, o END gravado na manhã seguinte saiu com
 aviso de término) ou `--sem-tokens` quando ela não mostra nenhum: numa
 execução real, um terço dos END saiu sem tokens e a calibração do roteamento
 por custo ficou sem dado. `--sem-tokens` grava `?`.
+
+`tokens --id <ID> <N>` (ou `tokens <N> --id <ID>`) completa o END dessa
+tentativa gravado com `? tokens`: em segundo plano, o relatório do subagente
+pode chegar antes do aviso de término, que é onde vem o total. Recusa sem END
+com esse id, END que já tem número ou N que não é inteiro.
+
+`start` de `scaffold-implementer` num ticket `FIX-*` recusa sem
+reconhecimento: nem `<documentos>/reconhecimento-<ticket>.md` (ou numa
+subpasta), nem a linha `reconhecimento:` em `<documentos>/tickets/<ticket>.md`
+com o caminho ou `dispensado: <motivo>`. Em execuções reais, o ticket de
+correção escrito sem reconhecimento trazia afirmações erradas sobre o código.
 
 Formato (watchdog.md):
 
@@ -74,6 +86,54 @@ def conferir_estagio(pasta: Path, agente: str, ticket: str) -> None:
             f"rode validar-estado.py transicao e commite). Trabalho do próprio estágio {proximo} leva o "
             f"número dele no ticket (`{proximo}-<descrição>`). Se o estágio {proximo} já fechou, o checklist "
             f"está fora do modelo: o validador lê só os itens da seção `## Estágios`")
+
+
+def conferir_reconhecimento(pasta: Path, agente: str, ticket: str) -> None:
+    """Ticket de correção (`FIX-*`) do implementador só sai com reconhecimento feito ou dispensado."""
+    ticket = ticket.strip()
+    if not re.fullmatch(r"(?:molbytes:)?scaffold-implementer", agente.strip()) or not ticket.upper().startswith("FIX-"):
+        return
+    import glob
+    if (pasta / f"reconhecimento-{ticket}.md").exists() or any(pasta.glob(f"**/reconhecimento-{glob.escape(ticket)}.md")):
+        return
+    arquivo = pasta / "tickets" / f"{ticket}.md"
+    texto = arquivo.read_text(encoding="utf-8-sig") if arquivo.exists() else ""
+    for linha in texto.splitlines():
+        campo = re.match(r"\s*(?:[-*+]\s+)?\**reconhecimento\**\s*:\s*\**\s*(.*)$", linha, re.I)
+        if not campo:
+            continue
+        valor = campo[1].strip().strip("`").strip()
+        dispensa = re.match(r"dispensad[oa]\b\**\s*[:\u2014\u2013-]?\s*(.*)$", valor, re.I)
+        if dispensa:
+            if dispensa[1].strip(" .`*"):
+                return
+        elif re.search(r"[/\\]|\.md\b", valor):
+            return
+    raise ValueError(
+        f"o ticket de correção {ticket} não tem reconhecimento. Grave antes "
+        f"{pasta / f'reconhecimento-{ticket}.md'} (stages.md, «Reconhecimento») ou acrescente a "
+        f"{arquivo} a linha `- **reconhecimento:** <caminho do reconhecimento>`, ou "
+        f"`- **reconhecimento:** dispensado: <motivo>` quando a causa foi provada por um teste ou uma saída vista")
+
+
+def completar_tokens(texto: str, tentativa: str, tokens: str) -> tuple:
+    """(texto novo, linha nova): o END da tentativa com `? tokens` passa a ter o total."""
+    _validar_id(tentativa)
+    if not re.fullmatch(r"\d+", tokens.strip()):
+        raise ValueError(f"tokens deve ser um número inteiro, não {tokens!r}")
+    fins = [item for item in ler(texto) if item["tipo"] == "END" and item["tentativa"] == tentativa]
+    if not fins:
+        raise LookupError(f"nenhum END com id {tentativa} no runs.log")
+    if len(fins) > 1:
+        raise LookupError(f"mais de um END com id {tentativa} no runs.log")
+    fim, = fins
+    if fim["resto"][2] != "? tokens":
+        raise ValueError(f"o END da tentativa {tentativa} já tem {fim['resto'][2]}")
+    linhas = texto.splitlines(keepends=True)
+    original = linhas[fim["linha"] - 1]
+    nova = re.sub(r"\|\s*\?\s+tokens\s*\|", f"| {tokens.strip()} tokens |", original, count=1)
+    linhas[fim["linha"] - 1] = nova
+    return "".join(linhas), nova.rstrip("\r\n")
 
 
 def agora() -> datetime:
@@ -269,6 +329,7 @@ def main(args: list) -> int:
             tentativa = opcoes["--id"] if opcoes["--id"] is not None else uuid4().hex
             nova = linha_start(agora(), *soltos, tentativa=tentativa)
             conferir_estagio(pasta, soltos[0], soltos[1])
+            conferir_reconhecimento(pasta, soltos[0], soltos[1])
             pasta.mkdir(parents=True, exist_ok=True)
         elif comando == "end":
             sem_tokens = "--sem-tokens" in resto
@@ -284,6 +345,19 @@ def main(args: list) -> int:
                 raise ValueError("--tokens e --sem-tokens juntos")
             if not arquivo.exists():
                 raise LookupError("runs.log ainda não tem um START")
+        elif comando == "tokens":
+            opcoes, soltos = _opcoes(resto, ("--id",))
+            if len(soltos) != 1 or opcoes["--id"] is None:
+                print(uso)
+                return 2
+            if not arquivo.exists():
+                raise LookupError("runs.log ainda não existe")
+            with _trava(arquivo):
+                texto, nova = completar_tokens(arquivo.read_text(encoding="utf-8"), opcoes["--id"], soltos[0])
+                with arquivo.open("w", encoding="utf-8", newline="") as saida:
+                    saida.write(texto)
+            print(nova)
+            return 0
         elif comando == "abertos" and not resto:
             _listar_abertos(arquivo)
             return 0
