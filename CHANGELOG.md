@@ -2,7 +2,7 @@
 
 Todas as mudanças relevantes do molbytes.scaffold.
 
-## Próxima versão
+## v0.31.0
 
 - O relatório entregue fecha a tentativa: o END é gravado na hora, mesmo
   quando a plataforma diz que o subagente ainda espera trabalho próprio em

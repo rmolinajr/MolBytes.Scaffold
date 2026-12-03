@@ -199,7 +199,7 @@ rode [o gerador](adapters/build.py) e confira as saídas.
 
 ## Status
 
-A versão atual é a v0.30.0. O pipeline tem histórico de uso em projetos reais
+A versão atual é a v0.31.0. O pipeline tem histórico de uso em projetos reais
 no Claude Code. O CI verifica os scripts e a geração dos adaptadores. Veja
 os [guias por plataforma](INSTALL.pt-BR.md), as
 [salvaguardas](SALVAGUARDAS.md) e o [histórico de versões](CHANGELOG.md).
