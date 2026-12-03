@@ -2,6 +2,19 @@
 
 Todas as mudanças relevantes do molbytes.scaffold.
 
+## Próxima versão
+
+- O relatório entregue fecha a tentativa: o END é gravado na hora, mesmo
+  quando a plataforma diz que o subagente ainda espera trabalho próprio em
+  segundo plano, e essa sobra é conferida ali mesmo. Numa execução real, o
+  orquestrador encerrou o turno esperando o processo de um agente que já
+  tinha entregado; nenhum aviso chegou e a rodada ficou parada a noite toda.
+- Antes de encerrar o turno com START aberto, o orquestrador confere cada
+  tentativa e diz até quando cada uma deveria terminar. Um `status` mandado
+  por plugin segue a mesma verificação.
+- `runlog.py end --duracao-ms`: os minutos saem da duração que a plataforma
+  mediu, e um END gravado 5 min ou mais depois do fim ganha a nota do atraso.
+
 ## v0.30.0
 
 - Registra um ID por tentativa no log e associa resultados sobrepostos ao

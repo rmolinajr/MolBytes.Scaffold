@@ -35,7 +35,7 @@ Ao lançar cada subagente:
 
 Ao receber o resultado:
 
-    python <skill>/scripts/runlog.py <documentos> end <agente> <ticket ou estágio> ok|parcial|travado|falhou --id <id> --tokens <N> [--turnos <N>] [--nota "<texto>"]
+    python <skill>/scripts/runlog.py <documentos> end <agente> <ticket ou estágio> ok|parcial|travado|falhou --id <id> --tokens <N> [--turnos <N>] [--nota "<texto>"] [--duracao-ms <N>]
     (sem total na plataforma: --sem-tokens no lugar de --tokens <N>)
 
 O script grava:
@@ -65,6 +65,24 @@ permite calibrar o roteamento por custo, não só por tempo. Grave o END de cada
 subagente assim que o resultado ou o aviso dele chegar, antes de tratar o
 próximo: numa execução real, os ENDs gravados em lote no fim da onda saíram
 com `?` em 36 de 45 linhas, porque o total já não estava à mão.
+
+`--duracao-ms` é a duração que a plataforma mediu, quando o aviso de término
+traz uma (`durationMs` no Claude Code). Passe sempre que houver: os minutos
+saem dela, não do relógio, e um END gravado tarde fica com o tempo real do
+agente e a nota "END gravado N min depois do fim". Numa execução real, um
+END gravado na manhã seguinte registrou mais de 13 horas para um agente que
+levou 13 minutos.
+
+**O relatório entregue é o resultado.** Quando o relatório do subagente
+chega, grave o END e siga, mesmo que a plataforma diga que ele ainda espera
+trabalho próprio em segundo plano (no Claude Code: *waiting on its own
+background work*). Essa sobra é conferida na mesma hora: o processo ainda
+existe? O arquivo de saída que ele citou ganhou linha nova? Se o relatório
+depende dela (testes que não correram), o resultado é **parcial**; nunca
+deixe o próximo passo esperando por ela. Essa sobra pode não avisar nunca:
+numa execução real, o orquestrador encerrou o turno "esperando o processo em
+segundo plano" de um agente que já tinha entregado, nenhum aviso chegou e a
+rodada ficou parada a noite inteira até o usuário perguntar.
 
 **Sem chamada só para o runlog.** Cada chamada do orquestrador relê o
 contexto inteiro da sessão. O START vai na mesma mensagem que lança o
@@ -102,12 +120,24 @@ Orçamento esperado (minutos):
 **Quando verificar** (nunca em loop, nunca com `sleep`):
 - quando qualquer subagente da onda termina;
 - ao fim de cada onda do estágio 7;
-- quando o usuário digitar `status`.
+- antes de encerrar o turno com START aberto;
+- quando o usuário digitar `status` (ou um plugin o rodar por ele, quando um
+  START aberto passa de 2x o orçamento: vale a mesma verificação).
 
 Não fique perguntando repetidamente se os subagentes terminaram: cada checagem
 reenvia a conversa inteira e custa tokens. A plataforma avisa quando um
 subagente em segundo plano termina (ou devolve o resultado, quando roda em
 primeiro plano).
+
+**Encerrar o turno esperando.** O turno só termina com START aberto se cada
+um deles for um subagente que ainda trabalha e que a plataforma vai avisar ao
+terminar. Antes de encerrar, rode `runlog.py <documentos> abertos` e confira
+cada tentativa: a que já entregou relatório ganha o END agora; a que passou de
+2x o orçamento recebe o aviso abaixo agora, sem esperar outro gatilho. Com o
+último subagente da onda aberto, nenhum dos gatilhos acima volta a acontecer
+sozinho. Na mensagem final do turno, diga quais tentativas seguem abertas e
+até quando cada uma deveria terminar (início + 2x o orçamento), para o
+usuário saber quando estranhar e digitar `status`.
 
 Em cada verificação, para cada START sem END, calcule o tempo decorrido:
 - acima de **1,5x** o orçamento: marque como "lento" no `status`;
@@ -127,7 +157,8 @@ pode estar preso num processo sem prazo. Confira o processo e os arquivos de
 log ou resumo que ele citou antes de marcá-lo como aguardando; parado ou sem
 saída nova, avise o usuário como acima. Numa execução real, uma repetição sem
 prazo ficou parada por quase duas horas e só foi vista porque o usuário
-perguntou.
+perguntou. Se o subagente já entregou o relatório, ele não está aguardando:
+vale "O relatório entregue é o resultado", acima.
 
 ## Tratamento do resultado
 

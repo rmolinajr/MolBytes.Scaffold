@@ -88,6 +88,23 @@ class TestLinhas(unittest.TestCase):
         linha = runlog.linha_end(START, T1, "scaffold-implementer", "BE-091", "ok", tokens="206282", turnos="59")
         self.assertEqual(linha, "2026-11-07T14:19:50+00:00 | END | scaffold-implementer | BE-091 | ok | 14 | 206282 tokens | turnos 59")
 
+    def test_end_tardio_usa_a_duracao_da_plataforma(self):
+        # O agente entregou em 13 min e o END só foi gravado 13 h depois: sem a duração
+        # medida pela plataforma, a linha saía com 818 min e sujava a calibração.
+        tarde = datetime(2026, 11, 8, 3, 30, 0, tzinfo=timezone.utc)
+        linha = runlog.linha_end(START, tarde, "scaffold-implementer", "BE-091", "ok", tokens="117753",
+                                 turnos="54", duracao_ms="802814")
+        self.assertEqual(linha, "2026-11-08T03:30:00+00:00 | END | scaffold-implementer | BE-091 | ok | 13 "
+                                "| 117753 tokens | turnos 54; END gravado 791 min depois do fim")
+        no_prazo = runlog.linha_end(START, T1, "scaffold-implementer", "BE-091", "ok", duracao_ms="802814")
+        self.assertTrue(no_prazo.endswith("| ok | 13 | ? tokens"))
+
+    def test_end_recusa_duracao_maior_que_o_relogio_ou_fora_do_formato(self):
+        with self.assertRaisesRegex(ValueError, "maior que o tempo"):
+            runlog.linha_end(START, T1, "scaffold-implementer", "BE-091", "ok", duracao_ms=str(40 * 60000))
+        with self.assertRaisesRegex(ValueError, "duração"):
+            runlog.linha_end(START, T1, "scaffold-implementer", "BE-091", "ok", duracao_ms="13 min")
+
     def test_end_recusa_status_fora_da_lista(self):
         with self.assertRaises(ValueError):
             runlog.linha_end(START, T1, "scaffold-implementer", "BE-091", "ok (2a corrida)")
@@ -159,6 +176,15 @@ class TestComando(unittest.TestCase):
             inicio, fim = runlog.ler("\n".join(linhas))
             self.assertEqual(inicio["tentativa"], fim["tentativa"])
             self.assertEqual(self.rodar(pasta, "abertos")[1], "")
+
+    def test_end_com_duracao_no_comando(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            self.rodar(pasta, "start", "scaffold-planner", "estágio 5", "medio/sonnet", "15")
+            codigo, texto = self.rodar(pasta, "end", "scaffold-planner", "estágio 5", "ok", "--tokens", "9",
+                                       "--duracao-ms", "0")
+            self.assertEqual(codigo, 0, texto)
+            ultima = (pathlib.Path(pasta) / "runs.log").read_text(encoding="utf-8").splitlines()[-1]
+            self.assertIn("| ok | 0 | 9 tokens |", ultima)
 
     def test_erro_nao_grava(self):
         with tempfile.TemporaryDirectory() as pasta:

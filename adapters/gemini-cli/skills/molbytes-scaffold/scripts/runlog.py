@@ -7,8 +7,14 @@ passou a contar errado. O script carimba a hora, calcula os minutos pelo
 relógio e só aceita os status da lista. Só biblioteca padrão do Python 3.8+.
 
     python runlog.py <documentos> start <agente> <ticket> <nível>/<modelo> <orçamento min> [--id ID]
-    python runlog.py <documentos> end <agente> <ticket> <ok|parcial|travado|falhou> (--tokens N | --sem-tokens) [--id ID] [--turnos N] [--nota TEXTO]
+    python runlog.py <documentos> end <agente> <ticket> <ok|parcial|travado|falhou> (--tokens N | --sem-tokens) [--id ID] [--turnos N] [--nota TEXTO] [--duracao-ms N]
     python runlog.py <documentos> abertos
+
+`--duracao-ms` é a duração que a plataforma mediu (`durationMs` no aviso de
+término do Claude Code). Com ela, os minutos saem da duração, não do relógio,
+e um END gravado 5 min ou mais depois do fim ganha a nota "END gravado N min
+depois do fim": numa execução real, o END gravado na manhã seguinte saiu com
+818 min para um agente que levou 13, e sujou a calibração.
 
 `end` pede `--tokens` (o total que a plataforma mostra no resultado ou no
 aviso de término) ou `--sem-tokens` quando ela não mostra nenhum: numa
@@ -147,7 +153,7 @@ def linha_start(quando: datetime, agente: str, ticket: str, nivel: str, orcament
 
 def linha_end(texto: str, quando: datetime, agente: str, ticket: str, status: str,
               tokens: str | None = None, turnos: str | None = None, nota: str | None = None,
-              tentativa: str | None = None) -> str:
+              tentativa: str | None = None, duracao_ms: str | None = None) -> str:
     status = status.strip().lower()
     if status not in STATUS:
         raise ValueError(f"status {status!r} fora da lista: {', '.join(STATUS)} (o resto vai em --nota)")
@@ -166,12 +172,22 @@ def linha_end(texto: str, quando: datetime, agente: str, ticket: str, status: st
     aberto, = candidatos
     if aberto["quando"] is None:
         raise LookupError(f"o START da linha {aberto['linha']} não tem data legível")
-    minutos = max(0, round((quando - aberto["quando"]).total_seconds() / 60))
+    passou = max(0.0, (quando - aberto["quando"]).total_seconds() / 60)
+    minutos, atraso = round(passou), ""
+    if duracao_ms is not None:
+        if not re.fullmatch(r"\d+", duracao_ms.strip()):
+            raise ValueError(f"duração deve ser um número de milissegundos, não {duracao_ms!r}")
+        duracao = int(duracao_ms.strip()) / 60000
+        if duracao > passou + 1:
+            raise ValueError(f"duração de {round(duracao)} min maior que o tempo desde o START ({round(passou)} min)")
+        minutos = round(duracao)
+        if passou - duracao >= 5:
+            atraso = f"END gravado {round(passou - duracao)} min depois do fim"
     if tokens is not None and not re.fullmatch(r"\d+", tokens.strip()):
         raise ValueError(f"tokens deve ser um número, não {tokens!r}")
     if turnos is not None and not re.fullmatch(r"\d+", turnos.strip()):
         raise ValueError(f"turnos deve ser um número, não {turnos!r}")
-    extra = "; ".join(x for x in [f"turnos {turnos.strip()}" if turnos else "", _limpo(nota or "")] if x)
+    extra = "; ".join(x for x in [f"turnos {turnos.strip()}" if turnos else "", _limpo(nota or ""), atraso] if x)
     campos = [quando.isoformat(), "END", agente, ticket, status, str(minutos), f"{tokens.strip() if tokens else '?'} tokens"]
     if extra or aberto["tentativa"] is not None:
         campos.append(extra)
@@ -257,7 +273,7 @@ def main(args: list) -> int:
         elif comando == "end":
             sem_tokens = "--sem-tokens" in resto
             opcoes, soltos = _opcoes([a for a in resto if a != "--sem-tokens"],
-                                    ("--tokens", "--turnos", "--nota", "--id"))
+                                    ("--tokens", "--turnos", "--nota", "--id", "--duracao-ms"))
             if len(soltos) != 3:
                 print(uso)
                 return 2
@@ -281,7 +297,8 @@ def main(args: list) -> int:
                     raise ValueError(f"tentativa {tentativa} já existe no runs.log")
             else:
                 nova = linha_end(texto, agora(), *soltos, tokens=opcoes["--tokens"],
-                                 turnos=opcoes["--turnos"], nota=opcoes["--nota"], tentativa=opcoes["--id"])
+                                 turnos=opcoes["--turnos"], nota=opcoes["--nota"], tentativa=opcoes["--id"],
+                                 duracao_ms=opcoes["--duracao-ms"])
             separador = "" if not texto or texto.endswith("\n") else "\n"
             with arquivo.open("a", encoding="utf-8", newline="\n") as saida:
                 saida.write(f"{separador}{nova}\n")
