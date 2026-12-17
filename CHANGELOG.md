@@ -2,6 +2,20 @@
 
 Todas as mudanças relevantes do molbytes.scaffold.
 
+## v0.33.0
+
+- Atualização do mapa do código: o orquestrador grava a lista do diff em
+  `<documentos>/mapa-diff.txt` e passa o caminho ao architect, que não tem
+  shell. O `runlog.py start` do `scaffold-architect` num ticket `MAPA*`
+  recusa quando o mapa já tem `Commit:` e a lista falta ou está vazia. Em
+  execuções reais, a regra de passar a lista estava escrita e foi pulada: o
+  architect decidiu por pistas e pediu segunda passagem.
+- Tester, security e reviewer não terminam o turno com processo em segundo
+  plano: esperam o fim dele, com tempo limite, ou param o processo e dizem
+  isso no relatório. A resposta "parcial, à espera do segundo plano" conta
+  como falha. Em execuções reais, o resultado chegava depois do relatório e
+  a retomada colidia com o processo no mesmo arquivo.
+
 ## v0.32.0
 
 - `scripts/travados-afetados.py` (estágio 6): antes da pausa de aprovação,

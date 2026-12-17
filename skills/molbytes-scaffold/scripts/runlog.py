@@ -33,6 +33,12 @@ subpasta), nem a linha `reconhecimento:` em `<documentos>/tickets/<ticket>.md`
 com o caminho ou `dispensado: <motivo>`. Em execuções reais, o ticket de
 correção escrito sem reconhecimento trazia afirmações erradas sobre o código.
 
+`start` de `scaffold-architect` num ticket `MAPA*` recusa quando
+`<documentos>/mapa-codigo.md` já tem a linha `Commit:` e
+`<documentos>/mapa-diff.txt` falta ou está vazio (mapa-codigo.md,
+"Atualizar"). O architect não tem shell: em execuções reais, sem a lista do
+diff, ele atualizou o mapa por pistas e pediu segunda passagem.
+
 Formato (watchdog.md):
 
     <início ISO> | START | <agente> | <ticket ou estágio> | <nível>/<modelo> | orçamento <min> | tentativa <id>
@@ -114,6 +120,22 @@ def conferir_reconhecimento(pasta: Path, agente: str, ticket: str) -> None:
         f"{pasta / f'reconhecimento-{ticket}.md'} (stages.md, «Reconhecimento») ou acrescente a "
         f"{arquivo} a linha `- **reconhecimento:** <caminho do reconhecimento>`, ou "
         f"`- **reconhecimento:** dispensado: <motivo>` quando a causa foi provada por um teste ou uma saída vista")
+
+
+def conferir_mapa(pasta: Path, agente: str, ticket: str) -> None:
+    """Atualização do mapa (`MAPA*` do architect) só sai com a lista do diff gravada."""
+    if not re.fullmatch(r"(?:molbytes:)?scaffold-architect", agente.strip()) or not ticket.strip().upper().startswith("MAPA"):
+        return
+    mapa = pasta / "mapa-codigo.md"
+    if not mapa.exists() or not re.search(r"^\W*Commit\W*:\s*\S", mapa.read_text(encoding="utf-8-sig"), re.M):
+        return
+    diff = pasta / "mapa-diff.txt"
+    if diff.exists() and diff.read_text(encoding="utf-8-sig").strip():
+        return
+    raise ValueError(
+        f"o mapa já tem `Commit:` e falta a lista do diff. Grave antes "
+        f"`git diff --name-status <Commit> HEAD -- . ':(exclude).project' > {diff}` "
+        f"(mapa-codigo.md, «Atualizar»); diff vazio: o mapa está em dia, não lance o architect")
 
 
 def completar_tokens(texto: str, tentativa: str, tokens: str) -> tuple:
@@ -330,6 +352,7 @@ def main(args: list) -> int:
             nova = linha_start(agora(), *soltos, tentativa=tentativa)
             conferir_estagio(pasta, soltos[0], soltos[1])
             conferir_reconhecimento(pasta, soltos[0], soltos[1])
+            conferir_mapa(pasta, soltos[0], soltos[1])
             pasta.mkdir(parents=True, exist_ok=True)
         elif comando == "end":
             sem_tokens = "--sem-tokens" in resto

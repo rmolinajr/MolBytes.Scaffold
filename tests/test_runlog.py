@@ -298,6 +298,43 @@ class TestTokensDepois(unittest.TestCase):
             self.assertEqual(self.rodar(pasta, "tokens", "10")[0], 2)
 
 
+class TestMapaDiff(unittest.TestCase):
+    """Atualização do mapa sem a lista do diff: o architect não tem shell e decidia por pistas."""
+
+    def rodar(self, pasta, agente="scaffold-architect", ticket="MAPA-11"):
+        saida = io.StringIO()
+        with redirect_stdout(saida):
+            codigo = runlog.main([pasta, "start", agente, ticket, "medio/sonnet", "20"])
+        return codigo, saida.getvalue()
+
+    def mapa(self, pasta, texto="# Mapa\n\nCommit: abc1234\n"):
+        (pathlib.Path(pasta) / "mapa-codigo.md").write_text(texto, encoding="utf-8")
+
+    def test_recusa_mapa_com_commit_sem_diff(self):
+        for agente in ("scaffold-architect", "molbytes:scaffold-architect"):
+            for diff in (None, "", "  \n"):
+                with self.subTest(agente=agente, diff=diff), tempfile.TemporaryDirectory() as pasta:
+                    self.mapa(pasta)
+                    if diff is not None:
+                        (pathlib.Path(pasta) / "mapa-diff.txt").write_text(diff, encoding="utf-8")
+                    codigo, saida = self.rodar(pasta, agente)
+                    self.assertEqual(codigo, 1, saida)
+                    self.assertIn("mapa-diff.txt", saida)
+                    self.assertFalse((pathlib.Path(pasta) / "runs.log").exists())
+
+    def test_aceita_com_diff_mapa_novo_ou_outro_ticket(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            self.mapa(pasta)
+            (pathlib.Path(pasta) / "mapa-diff.txt").write_text("M\tsrc/a.py\n", encoding="utf-8")
+            self.assertEqual(self.rodar(pasta)[0], 0)
+        with tempfile.TemporaryDirectory() as pasta:
+            self.assertEqual(self.rodar(pasta, ticket="MAPA")[0], 0)
+        with tempfile.TemporaryDirectory() as pasta:
+            self.mapa(pasta, "# Mapa\n\n- **Commit:** abc1234\n")
+            self.assertEqual(self.rodar(pasta, ticket="RECON-1")[0], 0)
+            self.assertEqual(self.rodar(pasta, agente="scaffold-reviewer", ticket="MAPA")[0], 0)
+
+
 class TestReconhecimento(unittest.TestCase):
     """Ticket de correção sem reconhecimento: numa execução real, trazia afirmações erradas sobre o código."""
 

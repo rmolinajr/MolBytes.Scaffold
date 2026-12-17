@@ -79,11 +79,13 @@ no `runs.log` como `mapa do código`.
 O mapa é atualizado pelo diff, nunca refeito do zero (só se o `Commit:` não
 existir mais no histórico, depois de um rebase, por exemplo):
 
-1. Rode `git diff --name-status <Commit> HEAD -- . ':(exclude).project'` (no
-   modo externo, no git do projeto). Vazio: o mapa está em dia, não lance
-   nada.
-2. Senão, lance o `scaffold-architect` (medio) com o caminho do mapa, a lista
-   de arquivos do diff e o `Commit:` novo. Ele lê só esses arquivos e reescreve
+1. Grave `git diff --name-status <Commit> HEAD -- . ':(exclude).project' >
+   <documentos>/mapa-diff.txt` (no modo externo, no git do projeto). Vazio: o
+   mapa está em dia, não lance nada. O architect não tem shell: sem esse
+   arquivo, ele decide por pistas, e o `runlog.py start` recusa o ticket
+   `MAPA*` dele quando o mapa já tem `Commit:`.
+2. Senão, lance o `scaffold-architect` (medio) com o caminho do mapa, o caminho
+   do `mapa-diff.txt` e o `Commit:` novo. Ele lê só esses arquivos e reescreve
    só as seções que eles afetam, mais as linhas `Commit:` e `Atualizado:`.
 
 Quando:
