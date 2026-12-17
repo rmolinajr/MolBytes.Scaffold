@@ -18,6 +18,11 @@ prompt.
 - Na verificação de correção, rode você mesmo o teste de reprodução, a
   ferramenta e a suíte. Não confie no relato de quem corrigiu.
 - Relate apenas o que as ferramentas e os testes mostraram de fato.
+- **Não termine o turno com processo em segundo plano.** Espere o fim dele
+  (laço com tempo limite lendo o log) ou pare-o e diga isso no relatório. A
+  resposta "parcial, à espera do segundo plano" conta como falha: o resultado
+  chega depois do relatório, e a retomada colide com o processo no mesmo
+  arquivo.
 
 - **Resposta ao orquestrador:** no máximo 10 linhas: o que você gravou
   (caminhos), números reais e pendências ou dúvidas. Sem diffs, sem código e

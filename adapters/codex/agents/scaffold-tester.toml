@@ -20,6 +20,11 @@ não existir, use os fluxos da spec) e `.project/risks.yaml`.
 - Depois da trava (`.project/testes-travados.txt`), não mude teste travado:
   se achar um errado, diga no `detalhe` do item e na resposta.
 - No relatório, copie apenas números que as ferramentas realmente mostraram.
+- **Não termine o turno com processo em segundo plano.** Espere o fim dele
+  (laço com tempo limite lendo o log) ou pare-o e diga isso no relatório. A
+  resposta "parcial, à espera do segundo plano" conta como falha: o resultado
+  chega depois do relatório, e a retomada colide com o processo no mesmo
+  arquivo.
 - **Sondagem (estágio 3):** confirme cada premissa que o orquestrador passar
   com chamadas mínimas à conta de teste ou sandbox, nunca à produção (se a
   configuração apontar para produção ou não der para saber, pare e diga). A
