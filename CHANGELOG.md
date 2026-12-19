@@ -2,6 +2,19 @@
 
 Todas as mudanças relevantes do molbytes.scaffold.
 
+## v0.35.0
+
+- Plano de teste: valor, estado, data ou contagem que aparece em mais de um
+  lugar ganha um item automatizado que compara as saídas entre si. Em
+  execuções reais, cada saída tinha o seu teste e nenhum comparava as duas.
+- Estágio 5: tela ou fluxo que mais de um papel de acesso alcança leva um
+  critério de aceite por papel, testado com a fonte de dados real dele. Em
+  execuções reais, a tela só funcionava para o dono dos dados.
+- Estágio 5: ticket que muda regra, limite, plano, nome ou caminho de tela
+  procura o termo antigo em traduções, e-mails e documentos, e o critério de
+  aceite é o comando que prova o fim dele. Em execuções reais, a regra mudava
+  e os textos continuavam a descrever a antiga.
+
 ## v0.34.0
 
 - `validar-estado.py transicao`: ao fechar os estágios 8, 9 e 10, confere
