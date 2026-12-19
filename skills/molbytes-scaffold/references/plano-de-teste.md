@@ -31,6 +31,9 @@ itens:
   para você conferir o resultado. Qualquer outro `teste:` de item automatizado
   é um caminho de arquivo; relatório, descrição ou comando solto bloqueiam ou
   deixam a conferência inconclusiva.
+- Valor, estado, data ou contagem que aparece em mais de um lugar (tela, aviso,
+  lista, exportação, documento): um item automatizado por fato, que gera as
+  saídas com os mesmos dados e as compara entre si.
 - Premissa sobre terceiros ainda aberta (spec, `sondagens.md`): um item
   `manual` "Confirmar P-0X na conta de teste" (ou com o suporte, ou com a
   pessoa), com o que muda se ela for negada.
