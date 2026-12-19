@@ -29,6 +29,7 @@ que já estava escrita e foi quebrada pede um nível mais forte, não mais texto
 |---|---|---|
 | Os testes travam no fim do 8.2: commit, `testes-travados.txt` e o sha em `Testes travados:` do `state.md`, tirado do git, não do relato de um agente | 🧪 Script | `plano-de-teste.md`, "Trava dos testes" |
 | Depois de cada correção, `git diff --name-only <Testes travados>` nos travados; mudança sem o sim do usuário vai a ele (aceitar ou desfazer) | 🧪 Script → 🧭 Pausa | `plano-de-teste.md` |
+| Ao fechar o 8, o 9 e o 10, o plano (status e `teste:` travado) e a trava são conferidos, não só no gate | 🧪 Script | `scripts/validar-estado.py transicao`, `plano-de-teste.md` |
 | O gate exige o mesmo diff vazio | 🧪 Script | `stages.md`, estágio 11 |
 | O implementador não edita teste travado: responde `TESTE ERRADO:` | 📝 Prompt | `agents/scaffold-implementer.md` |
 | O reviewer confere o diff dos travados, skip novo, exclusão no runner, fixture mudada | 📝 Prompt | `agents/scaffold-reviewer.md` |
@@ -76,6 +77,7 @@ que já estava escrita e foi quebrada pede um nível mais forte, não mais texto
 | `.gitignore` com `.env` e `security/raw/` antes do primeiro commit | 📝 Prompt | `SKILL.md`, regras gerais |
 | Regras de código seguro (segredo por variável de ambiente, SQL parametrizado, autorização no servidor...) | 📝 Prompt | `agents/scaffold-implementer.md`, `security.md` parte B |
 | Estágio 9: gitleaks, semgrep e as ferramentas da stack, com o histórico do git | 🧪 Script | `security.md` parte C |
+| Os comandos exatos das ferramentas ficam em `security/comandos.sh`; o rescan roda o mesmo arquivo, e sem ele o 9 não fecha | 🧪 Script | `scripts/validar-estado.py transicao`, `security.md` partes C e D |
 | Achado médio: corrigir ou aceitar, com o motivo em `accepted.md` | 🧭 Pausa | estágio 9 |
 | A correção é conferida pelo auditor, não pelo implementador; 2 tentativas e depois o usuário | 🧭 Pausa | estágio 9.4 |
 | Gate: nenhum crítico ou alto aberto; todo médio aberto está aceito | 🧪 Script | estágio 11 |

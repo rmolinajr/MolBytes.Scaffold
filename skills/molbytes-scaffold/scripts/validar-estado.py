@@ -1,12 +1,14 @@
 """Confere o estado gravado e as evidências verificáveis do gate, sem escrever arquivos.
 
     python validar-estado.py <documentos> retomar [--repo <projeto>]
-    python validar-estado.py <documentos> transicao <estágio fechado> <próximo|fim>
+    python validar-estado.py <documentos> transicao <estágio fechado> <próximo|fim> [--repo <projeto>]
     python validar-estado.py <documentos> gate [--repo <projeto>]
 
 Códigos de saída: 0 verificações válidas, 1 bloqueio, 2 evidência inconclusiva
-ou invocação inválida. O JSON distingue a conferência do script das
-decisões e verificações manuais que ainda cabem ao orquestrador.
+ou invocação inválida. Ao fechar o 8, o 9 e o 10, `transicao` também confere o
+plano de teste e a trava (no 9, ainda `security/comandos.sh`). O JSON distingue a
+conferência do script das decisões e verificações manuais que ainda cabem ao
+orquestrador.
 """
 from __future__ import annotations
 
@@ -227,7 +229,8 @@ def registros(texto_yaml: str, secao: str, chaves: set) -> list[dict]:
     return registros_lidos
 
 
-def conferir_testes(pasta: Path, bloqueios: list, inconclusivos: list) -> list:
+def conferir_testes(pasta: Path, relatorio: dict) -> list:
+    bloqueios, inconclusivos = relatorio["bloqueios"], relatorio["inconclusivos"]
     plano = registros(texto(pasta / "plano-de-teste.yaml"), "itens", {"tipo", "status", "teste"})
     testes_do_plano = []
     for item in plano:
@@ -238,6 +241,10 @@ def conferir_testes(pasta: Path, bloqueios: list, inconclusivos: list) -> list:
             raise ValueError(f"{item['id']}: tipo ou status do teste não reconhecido")
         if situacao not in {"passou", "aceito"}:
             bloqueios.append(f"Teste automatizado {item['id']} está {situacao}.")
+        suite = re.fullmatch(r"suite:\s*(\S.*)", item.get("teste", "").strip(), re.IGNORECASE)
+        if suite:
+            relatorio["manual"].append(f"Conferir o resultado da suíte de {item['id']}: {suite.group(1)}")
+            continue
         caminho = fechar_onda._normal(item.get("teste", "").split("::", 1)[0])
         if (caminho.casefold() in {"", ".", "~", "null"} or caminho.startswith(("/", "<"))
                 or ":" in caminho or ".." in caminho.split("/")):
@@ -304,32 +311,46 @@ def conferir_mapa(pasta: Path, repo: Path, bloqueios: list) -> None:
         bloqueios.append(f"Mapa do código desatualizado desde {sha} ({len(mudados)} caminho(s)): {amostra}.")
 
 
-def conferir_gate(pasta: Path, repo_arg: Path | None, estado: str, alteracao: bool, relatorio: dict) -> None:
-    bloqueios = relatorio["bloqueios"]
-    inconclusivos = relatorio["inconclusivos"]
-    relatorio["manual"].extend(MANUAL_GATE)
+def conferir_plano_e_trava(pasta: Path, repo_arg: Path | None, estado: str, relatorio: dict) -> Path | None:
+    """Confere o plano de teste e a trava; devolve a raiz Git do projeto, se achada."""
+    bloqueios, inconclusivos = relatorio["bloqueios"], relatorio["inconclusivos"]
     testes_do_plano = []
     try:
-        testes_do_plano = conferir_testes(pasta, bloqueios, inconclusivos)
+        testes_do_plano = conferir_testes(pasta, relatorio)
     except (OSError, ValueError) as erro:
         inconclusivos.append(f"plano-de-teste.yaml: {erro}.")
-    try:
-        conferir_seguranca(pasta, alteracao, bloqueios)
-    except (OSError, ValueError) as erro:
-        inconclusivos.append(f"security/findings.yaml: {erro}.")
     try:
         repo = Path(fechar_onda._git(repo_arg or Path.cwd(), "rev-parse", "--show-toplevel").strip()).resolve()
     except (OSError, RuntimeError) as erro:
         inconclusivos.append(f"Raiz Git do projeto não verificada: {erro}.")
+        return None
+    try:
+        conferir_trava(pasta, repo, estado, testes_do_plano, bloqueios)
+    except (OSError, ValueError, RuntimeError) as erro:
+        inconclusivos.append(f"trava dos testes: {erro}.")
+    return repo
+
+
+def conferir_comandos(pasta: Path, bloqueios: list) -> None:
+    arquivo = pasta / "security" / "comandos.sh"
+    if not arquivo.is_file() or not arquivo.read_bytes().strip():
+        bloqueios.append("security/comandos.sh ausente ou vazio: grave os comandos exatos das ferramentas do 9.1.")
+
+
+def conferir_gate(pasta: Path, repo_arg: Path | None, estado: str, alteracao: bool, relatorio: dict) -> None:
+    bloqueios, inconclusivos = relatorio["bloqueios"], relatorio["inconclusivos"]
+    relatorio["manual"].extend(MANUAL_GATE)
+    repo = conferir_plano_e_trava(pasta, repo_arg, estado, relatorio)
+    try:
+        conferir_seguranca(pasta, alteracao, bloqueios)
+    except (OSError, ValueError) as erro:
+        inconclusivos.append(f"security/findings.yaml: {erro}.")
+    if repo is None:
         return
-    for rotulo, verificar in (
-        ("trava dos testes", lambda: conferir_trava(pasta, repo, estado, testes_do_plano, bloqueios)),
-        ("mapa-codigo.md", lambda: conferir_mapa(pasta, repo, bloqueios)),
-    ):
-        try:
-            verificar()
-        except (OSError, ValueError, RuntimeError) as erro:
-            inconclusivos.append(f"{rotulo}: {erro}.")
+    try:
+        conferir_mapa(pasta, repo, bloqueios)
+    except (OSError, ValueError, RuntimeError) as erro:
+        inconclusivos.append(f"mapa-codigo.md: {erro}.")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -365,6 +386,10 @@ def main(argv: list[str] | None = None) -> int:
             if args.proximo != proximo:
                 esperado = proximo if proximo is not None else "fim"
                 relatorio["bloqueios"].append(f"Próxima transição esperada: {esperado}.")
+            if args.fechado in {8, 9, 10}:
+                conferir_plano_e_trava(pasta, args.repo, estado, relatorio)
+            if args.fechado == 9:
+                conferir_comandos(pasta, relatorio["bloqueios"])
         if args.acao == "gate":
             if marcas and proximo not in {11, None}:
                 relatorio["bloqueios"].append(f"Gate fora do estágio 11: próximo estágio é {proximo}.")

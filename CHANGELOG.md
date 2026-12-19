@@ -2,6 +2,24 @@
 
 Todas as mudanças relevantes do molbytes.scaffold.
 
+## v0.34.0
+
+- `validar-estado.py transicao`: ao fechar os estágios 8, 9 e 10, confere
+  também o plano de teste e a trava (item automatizado sem passar ou aceitar,
+  `teste:` fora de `testes-travados.txt`, travado que mudou). Em execuções
+  reais, essas divergências só apareciam no gate do 11.
+- Plano de teste: item que é a suíte inteira, um build ou outro comando usa
+  `teste: "suite: <comando>"`. O script o lista para conferência manual, em vez
+  de tratar o comando como caminho de arquivo.
+- Estágio 9: os comandos exatos das ferramentas ficam em
+  `security/comandos.sh`, e o rescan do 11 roda esse mesmo arquivo. A
+  transição do 9 bloqueia sem ele. Numa execução real, o rescan reconstruiu a
+  configuração e varreu pastas excluídas na auditoria.
+- Estágio 5: mais de ~10 tickets previstos são divididos em lotes, um planner
+  por lote, em sequência. O planner grava cada ticket ao fechá-lo, antes de
+  medir o próximo. Em execuções reais, ele parava no limite de turnos com o
+  levantamento ainda não gravado.
+
 ## v0.33.0
 
 - Atualização do mapa do código: o orquestrador grava a lista do diff em

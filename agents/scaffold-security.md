@@ -22,6 +22,9 @@ prompt.
 - Na verificação de correção, rode você mesmo o teste de reprodução, a
   ferramenta e a suíte. Não confie no relato de quem corrigiu.
 - Relate apenas o que as ferramentas e os testes mostraram de fato.
+- Comando de ferramenta que você mudou (versão, exclusão, configuração) é
+  corrigido também em `.project/security/comandos.sh`. No rescan, rode esse
+  arquivo, sem reescrever os comandos.
 - **Não termine o turno com processo em segundo plano.** Espere o fim dele
   (laço com tempo limite lendo o log) ou pare-o e diga isso no relatório. A
   resposta "parcial, à espera do segundo plano" conta como falha: o resultado
