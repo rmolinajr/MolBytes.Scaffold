@@ -216,7 +216,8 @@ pendências, não cópias dos artefatos.
 
 Antes do commit, confira o estado atualizado com
 `python <skill>/scripts/validar-estado.py <documentos> transicao <estágio fechado> <próximo ou fim>`.
-Em documentos externos, passe `--repo <projeto>`. Use o próximo estágio
+Em documentos externos, passe `--repo <projeto>`. Ao fechar o 8, o 9 e o 10, ele
+também confere o plano de teste e a trava. Use o próximo estágio
 calculado, respeite as pausas e resolva os bloqueios antes de avançar.
 Na falta do script, confira a sequência e as flags pelo estado e pelo histórico.
 

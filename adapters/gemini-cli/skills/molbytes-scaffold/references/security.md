@@ -77,6 +77,15 @@ Regras para rodar ferramenta de terceiros sobre o código do cliente:
 - **Nada instalado na máquina do usuário:** ferramentas de linguagem rodam em
   container descartável.
 
+**Grave os comandos antes de rodar:** o bloco abaixo, mais os complementares da
+stack, com os caminhos, exclusões e versões deste projeto, vai para
+`security/comandos.sh` da pasta de documentos, e é esse arquivo que roda, da
+raiz do projeto (`bash .project/security/comandos.sh`). Ajustou um comando,
+ajuste o arquivo. Ele vai para o git, sem valor de segredo: o rescan do estágio
+11 roda o mesmo arquivo, e a transição do 9 para o 10 bloqueia sem ele. Numa
+execução real, o rescan reconstruiu os comandos de memória e varreu pastas que
+a auditoria tinha excluído.
+
 Se algum comando mudar de sintaxe numa versão nova da ferramenta, rode com
 `--help`, ajuste, e anote o comando usado no relatório.
 
@@ -182,7 +191,9 @@ usuário: tentar de outra forma, aceitar o risco, ou parar.
 
 ## D. Rescan rápido (estágio 11)
 
-Só gitleaks, trivy e semgrep da parte C, comparando com `findings.yaml`.
+Rode `security/comandos.sh` como está (as ferramentas do 9.1, com as mesmas
+versões e exclusões) e compare com `findings.yaml`. Rodada antiga, sem o
+arquivo: grave-o a partir da parte C antes de rodar.
 - Nada novo: segue para o gate.
 - Achado novo: `scaffold-security` faz a triagem só dele; crítico ou alto
   bloqueia o gate.

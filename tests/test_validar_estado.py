@@ -210,6 +210,54 @@ class Validador(unittest.TestCase):
         resultado = self.verificar("gate", codigo=2)
         self.assertEqual(len(resultado["inconclusivos"]), 2)
 
+    def fechar_ate(self, estagio):
+        estado = self.docs / "state.md"
+        conteudo = estado.read_text(encoding="utf-8")
+        estado.write_text(conteudo.replace("1 a 10", f"1 a {estagio}"), encoding="utf-8")
+
+    def test_transicao_do_8_ao_10_confere_o_plano_e_a_trava(self):
+        for estagio in (8, 9, 10):
+            with self.subTest(estagio=estagio):
+                self.setUp()
+                self.preparar_gate()
+                self.fechar_ate(estagio)
+                self.gravar("security/comandos.sh", "docker run --rm scanner:1.0\n")
+                passo = ("transicao", str(estagio), str(estagio + 1))
+                self.verificar(*passo)
+                (self.repo / "test cálculo.py").write_text("valor = 2\n", encoding="utf-8")
+                resultado = self.verificar(*passo, codigo=1)
+                self.assertTrue(any("Teste travado mudou" in r for r in resultado["bloqueios"]))
+                self.gravar("testes-travados.txt", "")
+                resultado = self.verificar(*passo, codigo=1)
+                self.assertTrue(any("sem entrada em testes-travados.txt" in r for r in resultado["bloqueios"]))
+
+    def test_transicao_confere_o_codigo_com_documentos_externos(self):
+        self.preparar_gate(externo=True)
+        self.fechar_ate(8)
+        self.verificar("transicao", "8", "9", "--repo", str(self.repo), cwd=self.docs)
+
+    def test_transicao_do_9_exige_os_comandos_das_ferramentas(self):
+        self.preparar_gate()
+        self.fechar_ate(9)
+        for conteudo in (None, " \n"):
+            with self.subTest(conteudo=conteudo):
+                if conteudo is not None:
+                    self.gravar("security/comandos.sh", conteudo)
+                resultado = self.verificar("transicao", "9", "10", codigo=1)
+                self.assertTrue(any("security/comandos.sh" in r for r in resultado["bloqueios"]))
+
+    def test_item_de_suite_inteira_vai_para_a_conferencia_manual(self):
+        self.preparar_gate()
+        plano = ("itens:\n  - id: TP-001\n    tipo: automatizado\n    status: {}\n"
+                 "    teste: \"suite: {}\"\n")
+        self.gravar("plano-de-teste.yaml", plano.format("passou", "pytest tests -q"))
+        resultado = self.verificar("gate")
+        self.assertIn("Conferir o resultado da suíte de TP-001: pytest tests -q", resultado["manual"])
+        self.gravar("plano-de-teste.yaml", plano.format("falhou", "pytest tests -q"))
+        self.verificar("gate", codigo=1)
+        self.gravar("plano-de-teste.yaml", plano.format("passou", ""))
+        self.verificar("gate", codigo=2)
+
     def test_gate_bloqueado_fora_do_estagio_11(self):
         self.preparar_gate()
         estado = self.docs / "state.md"

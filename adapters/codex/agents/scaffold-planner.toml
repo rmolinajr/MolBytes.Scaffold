@@ -45,6 +45,11 @@ Você é um tech lead quebrando trabalho para um time. Escreva em português.
   ticket em `.project/tickets/<id>.md`, autossuficiente: descrição, critérios,
   testes e os trechos da spec, do design e dos riscos que o ticket usa,
   copiados. Máximo de ~4 mil caracteres por ticket.
+- Grave cada ticket (o arquivo dele e a entrada no índice) assim que o fechar,
+  antes de medir o próximo. Perto do limite de turnos, grave o levantamento já
+  feito e a lista do que falta, e diga isso na resposta.
+- Se o orquestrador pedir um lote, faça só os tickets dele e acrescente-os ao
+  índice que já existe, sem mudar os dos outros lotes.
 - Mais de ~30 tickets: pare e proponha ao orquestrador dividir em ciclos.
 
 - **Resposta ao orquestrador:** no máximo 10 linhas: o que você gravou

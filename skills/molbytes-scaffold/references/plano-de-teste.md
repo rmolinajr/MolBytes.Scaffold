@@ -26,6 +26,11 @@ itens:
 
 - `manual`: só o que não dá para automatizar (impressora, leitor de código de
   barras, aparência visual, e-mail real, hardware). Diga por que no `detalhe`.
+- Item que é a suíte inteira, um build ou outro comando, sem arquivo de teste
+  próprio: `teste: "suite: <comando>"`. O `validar-estado.py` lista esses itens
+  para você conferir o resultado. Qualquer outro `teste:` de item automatizado
+  é um caminho de arquivo; relatório, descrição ou comando solto bloqueiam ou
+  deixam a conferência inconclusiva.
 - Premissa sobre terceiros ainda aberta (spec, `sondagens.md`): um item
   `manual` "Confirmar P-0X na conta de teste" (ou com o suporte, ou com a
   pessoa), com o que muda se ela for negada.
@@ -54,7 +59,7 @@ partir daqui, o que muda é o código, não o teste.
 1. Commit `scaffold(8): testes do plano`.
 2. Grave `.project/testes-travados.txt`: um caminho por linha, relativo à
    raiz do projeto, de cada arquivo citado em `teste:` de um item
-   automatizado (a parte antes de `::`), sem repetir. **Modo alteração:**
+   automatizado (a parte antes de `::`; `suite:` não entra), sem repetir. **Modo alteração:**
    mantenha os da base, travados desde o estágio 7 (`alteracao.md`, passo
    5), e acrescente os do plano.
 3. Grave em `state.md` a linha `Testes travados: <sha>`, com o `HEAD` que o
@@ -66,6 +71,12 @@ partir daqui, o que muda é o código, não o teste.
 usa a `Base da onda:` para distinguir mudanças novas das aprovadas em ondas
 anteriores. Arquivo em `testes_alterados` de um ticket da onda já foi aprovado
 com o plano. Mudança fora dessas aprovações segue a conferência abaixo.
+
+**Ao fechar o 8, o 9 e o 10,** o `validar-estado.py transicao` confere o plano
+e a trava: item automatizado fora de `passou` ou `aceito`, `teste:` sem
+entrada em `testes-travados.txt` e travado que mudou desde `Testes travados:`.
+Resolva ali. Em execuções reais, isso só aparecia no gate do 11, dois estágios
+depois da causa.
 
 **Intermitente:** um teste que falha e, rodado de novo sem mudança de código,
 passa. Antes de gastar outra suíte inteira, rode só a classe dele cinco vezes

@@ -141,6 +141,13 @@ vão para a seção "Todos" de `regras-implementacao.md`.
 dividir em ciclos menores (cada um com seus estágios 5 a 11). Ciclo grande faz
 o contexto do orquestrador crescer sem parar.
 
+**Mais de ~10 tickets previstos:** divida em lotes (por área ou módulo) e lance
+um `scaffold-planner` por lote, um depois do outro. Cada um recebe o escopo do
+lote e os ids já usados, lê o índice gravado e acrescenta os seus tickets. Quem
+depende do ciclo inteiro (ticket dono de arquivo de registro) fica no último
+lote. Em execuções reais, um planner só para o ciclo todo parou no limite de
+turnos com tickets medidos e não gravados.
+
 Topo do índice e cada ticket:
 ```yaml
 convencoes:                         # até ~10 linhas, valem para todos os tickets
@@ -426,8 +433,10 @@ Siga `references/plano-de-teste.md`:
 
 Siga `references/security.md`, parte C, na ordem:
 
-1. **9.1 audit** — rode as ferramentas e peça ao `scaffold-security` (forte) a
-   revisão manual. Saída: `.project/security/findings.yaml`.
+1. **9.1 audit** — grave os comandos das ferramentas em
+   `.project/security/comandos.sh`, rode esse arquivo e peça ao
+   `scaffold-security` (forte) a revisão manual. Saída:
+   `.project/security/findings.yaml`.
 2. **9.2 triage** — `scaffold-security` classifica cada achado. Baixo e falso
    positivo justificado ficam com status `divida` ou `falso_positivo` e não
    bloqueiam; você (não o agente, que só escreve em `security/`) os copia para
