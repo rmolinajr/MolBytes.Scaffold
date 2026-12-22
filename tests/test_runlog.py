@@ -73,6 +73,43 @@ class TestEstagioDoAgente(unittest.TestCase):
             self.assertEqual(codigo, 0)
 
 
+class TestTamanhoDoTicketDeCorrecao(unittest.TestCase):
+    def rodar(self, ticket_md, agente="scaffold-implementer", ticket="FIX-TP-1"):
+        with tempfile.TemporaryDirectory() as pasta:
+            if ticket_md is not None:
+                d = pathlib.Path(pasta, "tickets")
+                d.mkdir()
+                (d / f"{ticket}.md").write_text(ticket_md, encoding="utf-8")
+            pathlib.Path(pasta, f"reconhecimento-{ticket}.md").write_text("ok", encoding="utf-8")
+            saida = io.StringIO()
+            with redirect_stdout(saida):
+                codigo = runlog.main([pasta, "start", agente, ticket, "medio/sonnet", "25"])
+            return codigo, saida.getvalue()
+
+    @staticmethod
+    def ticket(n, extra=""):
+        itens = ", ".join(f"`src/a{i}.py`" for i in range(n))
+        return f"- **id:** FIX-TP-1\n- **arquivos:** {itens}\n  e mais `src/a0.py`\n- **teste:** `pytest`\n{extra}"
+
+    def test_recusa_com_nove_arquivos(self):
+        codigo, saida = self.rodar(self.ticket(9))
+        self.assertEqual(codigo, 1, saida)
+        self.assertIn("lista 9 arquivos", saida)
+
+    def test_aceita_com_oito_arquivos(self):
+        codigo, saida = self.rodar(self.ticket(8))
+        self.assertEqual(codigo, 0, saida)
+
+    def test_aceita_nove_com_linha_grande(self):
+        codigo, saida = self.rodar(self.ticket(9, "- **grande:** um só módulo\n"))
+        self.assertEqual(codigo, 0, saida)
+
+    def test_aceita_sem_ticket_ou_fora_do_escopo(self):
+        self.assertEqual(self.rodar(None)[0], 0)
+        self.assertEqual(self.rodar(self.ticket(9), agente="scaffold-tester")[0], 0)
+        self.assertEqual(self.rodar(self.ticket(9), ticket="BE-001")[0], 0)
+
+
 class TestLinhas(unittest.TestCase):
     def test_start_no_formato(self):
         linha = runlog.linha_start(T0, "scaffold-implementer", "BE-091", "medio/sonnet", "25")
