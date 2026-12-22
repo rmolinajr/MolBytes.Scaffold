@@ -32,6 +32,10 @@ reconhecimento: nem `<documentos>/reconhecimento-<ticket>.md` (ou numa
 subpasta), nem a linha `reconhecimento:` em `<documentos>/tickets/<ticket>.md`
 com o caminho ou `dispensado: <motivo>`. Em execuções reais, o ticket de
 correção escrito sem reconhecimento trazia afirmações erradas sobre o código.
+O mesmo `start` recusa o `FIX-*` cuja linha `arquivos:` lista mais de 8
+caminhos distintos, salvo a linha `grande: <motivo>` no ticket: numa execução
+real, correções com 10 a 14 achados e ~8 arquivos paravam no limite de turnos
+no meio, e cada parcial custava uma tentativa inteira.
 
 `start` de `scaffold-architect` num ticket `MAPA*` recusa quando
 `<documentos>/mapa-codigo.md` já tem a linha `Commit:` e
@@ -120,6 +124,37 @@ def conferir_reconhecimento(pasta: Path, agente: str, ticket: str) -> None:
         f"{pasta / f'reconhecimento-{ticket}.md'} (stages.md, «Reconhecimento») ou acrescente a "
         f"{arquivo} a linha `- **reconhecimento:** <caminho do reconhecimento>`, ou "
         f"`- **reconhecimento:** dispensado: <motivo>` quando a causa foi provada por um teste ou uma saída vista")
+
+
+MAX_ARQUIVOS_FIX = 8
+
+
+def conferir_tamanho(pasta: Path, agente: str, ticket: str) -> None:
+    """Ticket de correção (`FIX-*`) do implementador com mais de 8 arquivos precisa ser dividido (ou ter `grande:`)."""
+    ticket = ticket.strip()
+    if not re.fullmatch(r"(?:molbytes:)?scaffold-implementer", agente.strip()) or not ticket.upper().startswith("FIX-"):
+        return
+    arquivo = pasta / "tickets" / f"{ticket}.md"
+    if not arquivo.exists():
+        return
+    linhas = arquivo.read_text(encoding="utf-8-sig").splitlines()
+    proximo_campo = re.compile(r"\s*(?:[-*+]\s+)?\*\*[^*:]+:\*\*|\s*#")
+    caminhos = set()
+    em_arquivos = False
+    for linha in linhas:
+        grande = re.match(r"\s*(?:[-*+]\s+)?\**grande\**\s*:\s*\**\s*(.*)$", linha, re.I)
+        if grande and grande[1].strip(" .`*"):
+            return
+        if re.match(r"\s*(?:[-*+]\s+)?\**arquivos\**\s*:", linha, re.I):
+            em_arquivos = True
+        elif em_arquivos and proximo_campo.match(linha):
+            em_arquivos = False
+        if em_arquivos:
+            caminhos.update(re.findall(r"`([^`]+)`", linha))
+    if len(caminhos) > MAX_ARQUIVOS_FIX:
+        raise ValueError(
+            f"o ticket de correção {ticket} lista {len(caminhos)} arquivos: divida em partes sem arquivo em comum "
+            f"(stages.md, «Ticket de correção») ou acrescente ao ticket a linha `- **grande:** <motivo>`.")
 
 
 def conferir_mapa(pasta: Path, agente: str, ticket: str) -> None:
@@ -352,6 +387,7 @@ def main(args: list) -> int:
             nova = linha_start(agora(), *soltos, tentativa=tentativa)
             conferir_estagio(pasta, soltos[0], soltos[1])
             conferir_reconhecimento(pasta, soltos[0], soltos[1])
+            conferir_tamanho(pasta, soltos[0], soltos[1])
             conferir_mapa(pasta, soltos[0], soltos[1])
             pasta.mkdir(parents=True, exist_ok=True)
         elif comando == "end":

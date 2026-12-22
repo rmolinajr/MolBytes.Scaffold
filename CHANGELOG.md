@@ -2,6 +2,13 @@
 
 Todas as mudanças relevantes do molbytes.scaffold.
 
+## v0.36.0
+
+- `runlog.py start` recusa o ticket de correção do implementador que lista
+  mais de 8 arquivos: divida em partes sem arquivo em comum ou registre o
+  motivo na linha `grande:`. Em execuções reais, correções grandes paravam no
+  limite de turnos no meio, e cada parcial custava uma tentativa inteira.
+
 ## v0.35.0
 
 - Plano de teste: valor, estado, data ou contagem que aparece em mais de um

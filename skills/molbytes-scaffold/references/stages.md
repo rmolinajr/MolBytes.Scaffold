@@ -630,6 +630,10 @@ escreva antes `.project/tickets/<id>.md`, com até ~2 mil caracteres:
   e sem `reconhecimento-<id>.md` na pasta de documentos: em execuções reais,
   o ticket escrito sem reconhecimento trazia afirmações erradas sobre o código.
 
+Ticket com mais de 8 arquivos se divide, antes de lançar, em partes sem arquivo
+em comum; o `runlog.py start` recusa acima disso, salvo a linha `grande:` com o
+motivo.
+
 O ticket de correção não entra no `tickets.yaml`. O implementador o trata
 como qualquer ticket: no prompt, o caminho dele, o de `regras-implementacao.md`
 e o modelo; mexe só nos arquivos listados. Modelo: o da regra do estágio de
