@@ -234,21 +234,21 @@ def _ler_campo_lista(chave: str, valor: str, continuacao: list) -> list:
 
 
 def ler_indice(texto: str) -> list:
-    """Tickets do índice: id, area, depende_de, arquivos, security_reqs, testes_alterados (e a linha onde começam).
+    """Tickets do índice: id, area, depende_de, arquivos, security_reqs, testes_alterados, muda (e a linha onde começam).
 
     Lê o formato do estágio 5: um ticket por item, campos um por linha,
     listas como `[a, b]` ou em bloco (`- a`). Outros campos são ignorados, e
     também o que vem mais recuado dentro de um item de lista (`motivo:` de um
-    `- arquivo: ...`).
+    `- arquivo: ...`). `muda` ausente é None, diferente de `muda: []`.
     """
-    listas = ("depende_de", "arquivos", "security_reqs", "testes_alterados")
+    listas = ("depende_de", "arquivos", "security_reqs", "testes_alterados", "muda")
     itens = _itens_da_secao(texto, "tickets")
     if itens is None:
         raise ValueError("seção tickets não encontrada")
     tickets = []
     for numero, linhas in itens:
         campos = _campos(linhas, {"id", "area", *listas})
-        ticket = {"id": "", "area": "", "linha": numero, **{chave: [] for chave in listas}}
+        ticket = {"id": "", "area": "", "linha": numero, **{chave: [] for chave in listas}, "muda": None}
         for chave, (n, valor, continuacao) in campos.items():
             try:
                 if chave in listas:

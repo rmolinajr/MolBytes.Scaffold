@@ -163,6 +163,7 @@ tickets:
   criterios_aceite: [...]
   testes: [...]
   testes_alterados: []              # modo alteração: teste da base que o ticket muda, com o motivo
+  muda: [Pedido.Total, "Titulo_Antigo: sai"]  # modo alteração: nomes que o ticket remove, renomeia ou altera
 ```
 **Dependências:** `B` depende de `A` só se `B` usa algo que `A` cria (arquivo,
 tipo, endpoint, migração, registro de injeção de dependência); o arquivo de
@@ -298,7 +299,11 @@ pausa, rode `scripts/travados-afetados.py <documentos>` e mostre ao usuário
 cada travado achado (cita um tipo dos `arquivos` do ticket e não está em
 `testes_alterados`): entra em `testes_alterados` com o motivo ou é descartado
 com motivo. A medição do estágio 5 foi pulada em muitas rodadas reais, e o
-travado só aparecia quebrado no estágio 7.
+travado só aparecia quebrado no estágio 7. Comece pelos que citam um nome de
+`muda`: são os prováveis. O script lista também os arquivos fora de `arquivos`
+que citam esses nomes: cada um entra num ticket ou é descartado com motivo, e
+regra usada por vários tickets ganha um dono. Aviso de ticket sem `muda`:
+complete o campo pelo arquivo do ticket e rode de novo.
 
 Mostre ao usuário: total de tickets, quantos em cada nível (forte/medio/leve), número de
 ondas e tempo estimado (soma dos orçamentos de `watchdog.md` pela onda mais

@@ -32,6 +32,10 @@ Você é um tech lead quebrando trabalho para um time. Escreva em português.
   ~40 pontos de chamada, divida o ticket e aponte o molde (`arquivo:linha`).
   Teste que já existe e que o ticket precisa mudar vai em `testes_alterados`,
   com o motivo: os testes da base ficam travados.
+  Em `muda`, liste os nomes que já existem e que o ticket remove, renomeia ou
+  altera (assinatura, valor, contagem): `Tipo.Membro`, chave de tradução,
+  coluna, rota. Nome exato, não a classe inteira; só acrescentar não conta.
+  Nada muda: `muda: []`. Um script procura cada nome nos testes e no código.
 - Ticket que muda regra, limite, plano, nome ou caminho de tela: procure o
   termo antigo (Grep) em traduções, e-mails e documentos. Cada ocorrência entra
   em `arquivos` de um ticket, e o critério de aceite é o comando que prova o
