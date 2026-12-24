@@ -2,6 +2,15 @@
 
 Todas as mudanças relevantes do molbytes.scaffold.
 
+## v0.38.0
+
+- Ticket ganha o campo opcional `muda`: os nomes que ele remove, renomeia ou
+  altera. O `travados-afetados.py` procura cada um nos testes travados, também
+  dentro de texto (chave de tradução, dublê de interface), e nos arquivos fora
+  de `arquivos`, dizendo de que outro ticket são. Ticket com código existente
+  sem o campo vira aviso. Em execuções reais, a busca só pelo nome do tipo dava
+  centenas de avisos e não achava o teste que lia uma chave pelo nome.
+
 ## v0.37.0
 
 - Estágio 5: ticket que cria entrada num conjunto (ferramenta, rota, tela,

@@ -39,6 +39,7 @@ que já estava escrita e foi quebrada pede um nível mais forte, não mais texto
 | Modo alteração: suíte da base rodada duas vezes; o que oscila vai para `testes-intermitentes.txt` e não bloqueia nem gera correção; intermitente da rodada vira correção | 🧪 Script | `alteracao.md`, `plano-de-teste.md` |
 | Modo alteração: testes da base travados desde o estágio 7; mudar um exige `testes_alterados` no ticket, aprovado com o plano | 🧪 Script → 🧭 Pausa | `alteracao.md`, `plano-de-teste.md`, estágio 6, `scripts/fechar-onda.py` a cada onda |
 | Antes da pausa do 6, travado que cita um tipo dos `arquivos` de um ticket e não está em `testes_alterados` vai ao usuário (entra com motivo ou é descartado com motivo) | 🧪 Script → 🧭 Pausa | `scripts/travados-afetados.py`, estágio 6 |
+| Nome que o ticket remove, renomeia ou altera (`muda`) é procurado nos travados e no código fora de `arquivos`; ticket com código existente sem `muda` vira aviso | 🧪 Script → 🧭 Pausa | `scripts/travados-afetados.py`, estágio 6 |
 | Premissa sobre terceiros não confirmada encerra como "concluído com premissas abertas", nunca "concluído" | 🧭 Pausa | `stages.md`, estágio 11 |
 
 ## Planejamento e ondas

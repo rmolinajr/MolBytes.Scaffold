@@ -15,6 +15,17 @@ extensão; arquivo marcado `NOVO`, que não existe ou sem extensão de código
 fica de fora), procura cada nome como palavra inteira nos travados e lista os
 travados que citam algum deles e não estão em `testes_alterados` do ticket.
 
+O nome do tipo é uma medida grossa. O campo `muda` do ticket diz o que ele
+remove, renomeia ou altera (assinatura, valor, contagem): símbolo, `Tipo.Membro`,
+chave de tradução, nome de coluna. Cada nome é procurado como palavra inteira,
+também dentro de texto (chave lida pelo nome, `nameof`, dublê de interface):
+- nos travados fora de `testes_alterados`, listados antes dos achados por tipo;
+- nos outros arquivos do git fora de `arquivos`: chamador sem ticket, ou de
+  outro ticket (a regra compartilhada precisa de um dono). Nome citado em
+  arquivos demais sai como contagem; os travados saem sempre todos.
+Ticket com código existente e sem o campo `muda` vira aviso; `muda: []` diz
+que nada do que existe muda.
+
 Cada achado vai ao usuário na pausa: entra em `testes_alterados` (com o
 motivo) ou é descartado com motivo. É aviso, não bloqueio das ondas.
 
@@ -24,10 +35,12 @@ atual sem git).
 """
 from __future__ import annotations
 
+import fnmatch
 import importlib.util
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 _spec = importlib.util.spec_from_file_location("fechar_onda", Path(__file__).with_name("fechar-onda.py"))
@@ -38,6 +51,11 @@ ondas = fechar_onda.ondas
 EXTENSOES = {".py", ".cs", ".vb", ".fs", ".java", ".kt", ".kts", ".scala", ".go", ".rs", ".rb", ".php",
              ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".vue", ".svelte", ".swift", ".m", ".mm",
              ".c", ".h", ".cc", ".cpp", ".hpp", ".dart", ".ex", ".exs", ".clj", ".lua", ".sql", ".xaml"}
+# Onde se procura chamador, além de código: telas, recursos e configuração. `.json` e `.html`
+# ficam de fora: em projeto real são quase sempre gerados (cache, relatório).
+EXTENSOES_CHAMADOR = EXTENSOES | {".razor", ".cshtml", ".resx", ".yaml", ".yml", ".xml", ".sh", ".ps1"}
+# Nome citado em mais arquivos que isto é genérico: sai a contagem, não a lista.
+LIMITE_POR_NOME = 25
 # Nomes que aparecem em quase todo teste e só fariam ruído.
 GENERICOS = {"__init__", "index", "main", "mod", "lib", "util", "utils", "conftest", "setup", "program"}
 
@@ -70,6 +88,65 @@ def nomes_de_tipo(arquivos: list, repo: Path) -> list:
     return nomes
 
 
+def nomes_que_mudam(ticket: dict) -> list:
+    """Os nomes de `muda`, sem o motivo (`Nome: motivo`)."""
+    nomes = [re.split(r":\s|\s", i.strip().strip("`"), maxsplit=1)[0].strip("`") for i in ticket["muda"] or []]
+    return [n for n in dict.fromkeys(nomes) if n]
+
+
+def citados(nomes: list, texto: str) -> list:
+    """Os nomes que o texto cita como palavra inteira; `Tipo.Membro` pede as duas partes."""
+    return [n for n in nomes
+            if all(p in texto and re.search(rf"(?<![\w$]){re.escape(p)}(?![\w$])", texto)
+                   for p in n.split(".") if p)]
+
+
+def arquivos_do_repo(repo: Path) -> list | None:
+    """Arquivos do git (inclusive novos, sem os ignorados), ou None sem git."""
+    try:
+        feito = subprocess.run(["git", "-C", str(repo), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                               capture_output=True)
+    except OSError:
+        return None
+    return sorted(set(feito.stdout.decode("utf-8", "replace").split("\0")) - {""}) if feito.returncode == 0 else None
+
+
+def ler_textos(caminhos: list, repo: Path) -> dict:
+    return {c: (repo / c).read_text(encoding="utf-8", errors="replace") for c in caminhos if (repo / c).is_file()}
+
+
+def travados_pelo_nome(indice: list, textos: dict) -> dict:
+    """id -> [(travado, [nomes de `muda`])] dos travados fora de `testes_alterados`."""
+    achados = {}
+    for ticket in indice:
+        nomes = nomes_que_mudam(ticket)
+        liberados = {fechar_onda.caminho_teste(i) for i in ticket["testes_alterados"]}
+        lista = [(c, citados(nomes, t)) for c, t in textos.items() if c not in liberados]
+        if any(n for _, n in lista):
+            achados[ticket["id"]] = [(c, n) for c, n in lista if n]
+    return achados
+
+
+def _cobre(arquivos: list, caminho: str) -> bool:
+    """Se `arquivos` (arquivo, pasta ou padrão com `*`) inclui o caminho."""
+    return ondas.conflitam(arquivos, [caminho]) or any(fnmatch.fnmatchcase(caminho, a) for a in arquivos if "*" in a)
+
+
+def chamadores(indice: list, textos: dict) -> dict:
+    """id -> [(arquivo, [nomes de `muda`], [outros tickets do arquivo])] fora de `arquivos`."""
+    donos = {t["id"]: [c for c in map(caminho_arquivo, t["arquivos"]) if c] for t in indice}
+    achados = {}
+    for ticket in indice:
+        nomes = nomes_que_mudam(ticket)
+        for caminho, texto in textos.items() if nomes else ():
+            nomes_citados = citados(nomes, texto)
+            if not nomes_citados or _cobre(donos[ticket["id"]], caminho):
+                continue
+            outros = [tid for tid, seus in donos.items() if _cobre(seus, caminho)]
+            achados.setdefault(ticket["id"], []).append((caminho, nomes_citados, outros))
+    return achados
+
+
 def ler_travados(texto: str) -> list:
     caminhos = []
     for linha in texto.splitlines():
@@ -79,13 +156,9 @@ def ler_travados(texto: str) -> list:
     return caminhos
 
 
-def afetados(indice: list, travados: list, repo: Path) -> dict:
+def afetados(indice: list, travados: list, repo: Path, textos: dict | None = None) -> dict:
     """id -> [(travado, [nomes citados])] dos travados fora de `testes_alterados`."""
-    textos = {}
-    for caminho in travados:
-        arq = repo / caminho
-        if arq.is_file():
-            textos[caminho] = arq.read_text(encoding="utf-8", errors="replace")
+    textos = ler_textos(travados, repo) if textos is None else textos
     achados = {}
     for ticket in indice:
         nomes = nomes_de_tipo(ticket["arquivos"], repo)
@@ -96,7 +169,7 @@ def afetados(indice: list, travados: list, repo: Path) -> dict:
         for caminho, texto in textos.items():
             if caminho in liberados:
                 continue
-            citados = [n for n, p in padroes.items() if p.search(texto)]
+            citados = [n for n, p in padroes.items() if n in texto and p.search(texto)]
             if citados:
                 achados.setdefault(ticket["id"], []).append((caminho, citados))
     return achados
@@ -143,19 +216,57 @@ def main(args: list) -> int:
         return 2
     travados = ler_travados(travados_arq.read_text(encoding="utf-8-sig"))
     faltam = [c for c in travados if not (repo / c).is_file()]
-    achados = afetados(indice, travados, repo)
+    textos = ler_textos(travados, repo)
+    pelo_nome = travados_pelo_nome(indice, textos)
+    achados = {}
+    for tid, lista in afetados(indice, travados, repo, textos).items():
+        vistos = {c for c, _ in pelo_nome.get(tid, [])}
+        if [c for c, _ in lista if c not in vistos]:
+            achados[tid] = [(c, n) for c, n in lista if c not in vistos]
+    do_repo, fora = arquivos_do_repo(repo), {}
+    if do_repo is None:
+        print("aviso: sem git, chamadores não conferidos")
+    elif any(t["muda"] for t in indice):
+        testes = {*travados, *(fechar_onda.caminho_teste(i) for t in indice for i in t["testes_alterados"])}
+        docs = pasta.resolve()
+        fora = chamadores(indice, ler_textos(
+            [c for c in do_repo if Path(c).suffix.lower() in EXTENSOES_CHAMADOR and c not in testes
+             and not re.search(r"(^|/)\.[^/]+/", c) and docs not in (repo / c).resolve().parents], repo))
+    sem_muda = [t["id"] for t in indice if t["muda"] is None and nomes_de_tipo(t["arquivos"], repo)]
+    if sem_muda:
+        print(f"aviso: {len(sem_muda)} ticket(s) sem `muda`, medidos só pelo nome do tipo: {', '.join(sem_muda)}")
     if faltam:
         print(f"aviso: {len(faltam)} travado(s) não achado(s) em {repo}: {', '.join(faltam[:5])}"
               + (" ..." if len(faltam) > 5 else ""))
-    if not achados:
+    if not (achados or pelo_nome or fora):
         print("nenhum teste travado cita os tipos de um ticket fora de `testes_alterados`")
         return 0
-    total = sum(len(v) for v in achados.values())
+    for tid, lista in pelo_nome.items():
+        print(f"{tid}: {len(lista)} travado(s) citam o que o ticket muda e não estão em `testes_alterados`")
+        for caminho, nomes in lista:
+            print(f"  {caminho} ({', '.join(nomes)})")
+    for tid, lista in fora.items():
+        print(f"{tid}: {len(lista)} arquivo(s) fora de `arquivos` citam o que o ticket muda")
+        vezes = Counter(n for _, nomes, _ in lista for n in nomes)
+        demais = {n: v for n, v in vezes.items() if v > LIMITE_POR_NOME}
+        for nome, total in demais.items():
+            print(f"  `{nome}` é citado em {total} arquivos: troque por um nome mais exato em `muda` (`Tipo.Membro`) "
+                  "ou confirme que os chamadores não mudam")
+        for caminho, nomes, outros in lista:
+            nomes = [n for n in nomes if n not in demais]
+            if not nomes:
+                continue
+            print(f"  {caminho} ({', '.join(nomes)})" + (f", também em {', '.join(outros)}" if outros else ""))
+    if fora:
+        print("Cada arquivo acima entra em `arquivos` de um ticket ou é descartado com motivo.")
+    if not (achados or pelo_nome):
+        return 1
+    total = sum(len(v) for grupo in (achados, pelo_nome) for v in grupo.values())
     for tid, lista in achados.items():
         print(f"{tid}: {len(lista)} travado(s) citam tipos do ticket e não estão em `testes_alterados`")
         for caminho, nomes in lista:
             print(f"  {caminho} ({', '.join(nomes)})")
-    print(f"{total} achado(s) em {len(achados)} ticket(s). Mostre cada um ao usuário: entra em "
+    print(f"{total} achado(s) em {len({*achados, *pelo_nome})} ticket(s). Mostre cada um ao usuário: entra em "
           "`testes_alterados` com o motivo ou é descartado com motivo.")
     return 1
 

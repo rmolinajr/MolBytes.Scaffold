@@ -5,6 +5,8 @@
 import importlib.util
 import io
 import pathlib
+import subprocess
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -125,6 +127,115 @@ class TravadosAfetados(Base):
         self.assertEqual(self.rodar()[0], 2)
         with redirect_stdout(io.StringIO()):
             self.assertEqual(ta.main([]), 2)
+
+
+class BaseMuda(Base):
+    """`muda:` do ticket: nomes que ele remove, renomeia ou altera."""
+
+    INDICE = """\
+tickets:
+- id: BE-001
+  area: backend
+  arquivos: [src/Textos.resx, src/IPorta.cs]
+  muda: ["Titulo_Antigo: sai", IPorta.Enviar]
+  testes_alterados: ["tests/LiberadoTests.cs: lista de chaves"]
+- id: BE-002
+  area: backend
+  arquivos: [src/Tela/]
+  muda: []
+"""
+
+    def setUp(self):
+        super().setUp()
+        subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
+        self.gravar(".project/tickets.yaml", self.INDICE)
+        self.gravar(".project/testes-travados.txt",
+                    "tests/ChavesTests.cs\ntests/FakePorta.cs\ntests/LiberadoTests.cs\ntests/ParecidoTests.cs\n")
+        self.gravar("src/Textos.resx", '<data name="Titulo_Antigo"/>')
+        self.gravar("src/IPorta.cs", "interface IPorta { void Enviar(); }")
+        self.gravar("tests/ChavesTests.cs", 'var c = new[] { "Titulo_Antigo" };')
+        self.gravar("tests/FakePorta.cs", "class FakePorta : IPorta { public void Enviar() {} }")
+        self.gravar("tests/LiberadoTests.cs", '"Titulo_Antigo"')
+        self.gravar("tests/ParecidoTests.cs", '"Titulo_Antigo2"; correio.Enviar();')
+
+    def gravar(self, caminho, texto):
+        arq = self.repo / caminho
+        arq.parent.mkdir(parents=True, exist_ok=True)
+        arq.write_text(texto, encoding="utf-8")
+
+
+class NomesQueMudam(BaseMuda):
+    def test_travado_que_le_pelo_nome_em_texto_ou_dublê_e_achado(self):
+        codigo, texto = self.rodar()
+        self.assertEqual(codigo, 1, texto)
+        self.assertIn("BE-001: 2 travado(s) citam o que o ticket muda", texto)
+        self.assertIn("  tests/ChavesTests.cs (Titulo_Antigo)", texto)
+        self.assertIn("  tests/FakePorta.cs (IPorta.Enviar)", texto)
+
+    def test_nome_parecido_membro_sem_o_tipo_e_liberado_ficam_de_fora(self):
+        texto = self.rodar()[1]
+        self.assertNotIn("ParecidoTests", texto)
+        self.assertNotIn("LiberadoTests", texto)
+
+    def test_travado_achado_pelo_nome_nao_se_repete_na_lista_por_tipo(self):
+        self.assertEqual(self.rodar()[1].count("tests/FakePorta.cs"), 1)
+
+    def test_chamador_de_producao_fora_de_arquivos_e_achado(self):
+        self.gravar("src/Menu.cs", 'Textos.Get("Titulo_Antigo")')
+        codigo, texto = self.rodar()
+        self.assertEqual(codigo, 1, texto)
+        self.assertIn("BE-001: 1 arquivo(s) fora de `arquivos` citam o que o ticket muda", texto)
+        self.assertIn("  src/Menu.cs (Titulo_Antigo)", texto)
+        self.assertNotIn("  src/Textos.resx", texto)            # está em `arquivos`
+
+    def test_arquivo_coberto_por_padrao_em_arquivos_nao_e_chamador(self):
+        self.gravar(".project/tickets.yaml", self.INDICE.replace("src/Textos.resx", "src/Textos*.resx (7)"))
+        self.gravar("src/Textos.de.resx", '<data name="Titulo_Antigo"/>')
+        self.assertNotIn("fora de `arquivos`", self.rodar()[1])
+
+    def test_chamador_que_e_de_outro_ticket_diz_qual(self):
+        self.gravar("src/Tela/Inicio.razor", "@Textos.Titulo_Antigo")
+        self.assertIn("  src/Tela/Inicio.razor (Titulo_Antigo), também em BE-002", self.rodar()[1])
+
+    def test_documentos_da_rodada_e_arquivo_ignorado_nao_sao_chamadores(self):
+        self.gravar(".gitignore", "gerado/\n")
+        self.gravar("gerado/Copia.cs", "Titulo_Antigo")
+        self.gravar(".project/notas.cs", "Titulo_Antigo")
+        self.assertNotIn("fora de `arquivos`", self.rodar()[1])
+
+    def test_ticket_com_codigo_existente_sem_muda_vira_aviso(self):
+        self.gravar(".project/tickets.yaml", self.INDICE.replace('  muda: ["Titulo_Antigo: sai", IPorta.Enviar]\n', ""))
+        texto = self.rodar()[1]
+        self.assertIn("aviso: 1 ticket(s) sem `muda`, medidos só pelo nome do tipo: BE-001", texto)
+        self.assertNotIn("BE-002", texto)                       # `muda: []` é resposta
+
+    def test_sem_git_avisa_que_nao_procurou_chamadores(self):
+        original = ta.arquivos_do_repo
+        ta.arquivos_do_repo = lambda repo: None
+        try:
+            self.assertIn("aviso: sem git, chamadores não conferidos", self.rodar()[1])
+        finally:
+            ta.arquivos_do_repo = original
+
+
+class RuidoDoNome(BaseMuda):
+    """Medido numa rodada real: cache gerado e nome genérico escondiam os achados que importam."""
+
+    def test_pasta_oculta_e_dado_gerado_nao_sao_chamadores(self):
+        self.gravar(".antigas/fase1/tickets.yaml", "Titulo_Antigo")
+        self.gravar("grafo/cache.json", "Titulo_Antigo")
+        self.assertNotIn("fora de `arquivos`", self.rodar()[1])
+
+    def test_nome_citado_em_arquivos_demais_vira_uma_linha_com_a_contagem(self):
+        total = ta.LIMITE_POR_NOME + 1
+        for i in range(total):
+            self.gravar(f"src/uso/U{i}.cs", "Titulo_Antigo")
+        self.gravar("src/uso/Porta.cs", "IPorta p; p.Enviar();")
+        codigo, texto = self.rodar()
+        self.assertEqual(codigo, 1, texto)
+        self.assertIn(f"  `Titulo_Antigo` é citado em {total} arquivos: troque por um nome mais exato", texto)
+        self.assertNotIn("src/uso/U0.cs", texto)
+        self.assertIn("  src/uso/Porta.cs (IPorta.Enviar)", texto)
 
 
 if __name__ == "__main__":
