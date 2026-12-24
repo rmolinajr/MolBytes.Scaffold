@@ -530,6 +530,8 @@ no nível forte (`FIX-IMPACTO-<n>` para os que vêm do `impacto.md`).
 2. **Rescan** → `scaffold-security` (medio): roda o rescan rápido de
    `references/security.md`, parte D, e devolve "nada novo" ou a lista de
    achados novos. Achado novo: triagem em outra chamada, no nível forte.
+   Lance só depois que a suíte do passo 1 terminar: em paralelo, os dois
+   disputam Docker e memória e dão falhas falsas.
 3. **Mapa do código:** atualize-o pelo diff (`references/mapa-codigo.md`,
    "Atualizar"), depois de toda correção de código deste estágio.
 4. **Gate:** antes de marcar o estágio 11, rode

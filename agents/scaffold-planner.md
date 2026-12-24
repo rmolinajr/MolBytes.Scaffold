@@ -45,10 +45,17 @@ Você é um tech lead quebrando trabalho para um time. Escreva em português.
   `.project/sondagens.md`, inclusive os erros; o ticket copia o trecho que usa.
   O que depende de premissa aberta fica atrás de configuração, e o ticket diz
   qual premissa supõe.
+- Formato de resposta ou de erro de outro sistema usado em teste: copie-o do
+  código que o produz (`arquivo:linha`), da especificação oficial ou da
+  sondagem, e cite a fonte no ticket. Sem fonte, é premissa aberta.
 - Arquivo de registro (rótulo ou tradução de enum, ação ou chave de
   auditoria, categoria, lista fixada por teste de contrato) com um ticket
   dono: o dono depende de todos os tickets que criam valores para ele e tem o
   critério "todo valor novo da rodada tem entrada".
+- Ticket que cria entrada num conjunto (ferramenta, rota, tela, registro,
+  coluna): procure nos testes e scripts quem lista ou conta esse conjunto, pelo
+  nome de uma entrada vizinha e pelo tipo do conjunto. Os que mudam vão em
+  `testes_alterados` ou `arquivos`.
 - Escreva o índice `.project/tickets.yaml`: no topo, `convencoes:` curtas
   (nomes, estrutura, padrão de testes; até ~10 linhas) e, por ticket, só id,
   titulo, area, depende_de, arquivos, docs, security_reqs, criterios_aceite,

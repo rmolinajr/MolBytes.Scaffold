@@ -2,6 +2,22 @@
 
 Todas as mudanças relevantes do molbytes.scaffold.
 
+## v0.37.0
+
+- Estágio 5: ticket que cria entrada num conjunto (ferramenta, rota, tela,
+  registro, coluna) procura os testes e scripts que listam ou contam esse
+  conjunto. Em execuções reais, a contagem num teste travado só quebrava com a
+  onda em curso.
+- Estágio 5: formato de resposta ou de erro de outro sistema usado em teste
+  cita a fonte (código que o produz, especificação ou sondagem); sem fonte, é
+  premissa aberta. Em execuções reais, os testes passavam com um formato que o
+  sistema real não produz.
+- Implementador e testador: teste não mexe em registro que outro teste usa, e
+  o que captura algo do processo inteiro filtra pelo próprio id ou roda fora do
+  paralelo.
+- Estágio 11: o rescan só começa depois que a suíte termina. Em paralelo, os
+  dois disputavam Docker e memória e davam falhas falsas.
+
 ## v0.36.0
 
 - `runlog.py start` recusa o ticket de correção do implementador que lista

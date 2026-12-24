@@ -38,6 +38,9 @@ mensagens para o usuário final em português.
   Se precisar de um pacote novo, pare e peça ao orquestrador.
 - Testes unitários sem banco real, porta fixa ou serviço externo: outros
   implementadores rodam em paralelo na mesma pasta.
+- Teste não apaga nem altera registro que outro teste usa. Se captura algo do
+  processo inteiro (telemetria, log, variável estática), filtra pelo próprio id
+  ou roda fora do paralelo.
 - Em ticket SECURITY-00X: primeiro o teste que reproduz a falha (tem que
   falhar), depois a correção mínima, depois os testes.
 - Mexa somente nos arquivos listados no ticket. Se precisar de outro, pare e
