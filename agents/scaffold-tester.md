@@ -23,6 +23,9 @@ não existir, use os fluxos da spec) e `.project/risks.yaml`.
   correção é de outro agente.
 - Depois da trava (`.project/testes-travados.txt`), não mude teste travado:
   se achar um errado, diga no `detalhe` do item e na resposta.
+- Teste não apaga nem altera registro que outro teste usa. Se captura algo do
+  processo inteiro (telemetria, log, variável estática), filtra pelo próprio id
+  ou roda fora do paralelo.
 - No relatório, copie apenas números que as ferramentas realmente mostraram.
 - **Não termine o turno com processo em segundo plano.** Espere o fim dele
   (laço com tempo limite lendo o log) ou pare-o e diga isso no relatório. A
