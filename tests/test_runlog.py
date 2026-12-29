@@ -423,5 +423,40 @@ class TestReconhecimento(unittest.TestCase):
                 self.assertEqual(self.rodar(pasta, agente, ticket)[0], 0)
 
 
+class Fable(unittest.TestCase):
+    """Modelo mais caro só com o sim do usuário, ticket a ticket."""
+
+    def rodar(self, estado, nivel="forte/fable", ticket="BE-001"):
+        saida = io.StringIO()
+        with tempfile.TemporaryDirectory() as pasta:
+            if estado is not None:
+                pathlib.Path(pasta, "state.md").write_text(estado, encoding="utf-8")
+            with redirect_stdout(saida):
+                codigo = runlog.main([pasta, "start", "scaffold-tester", ticket, nivel, "25"])
+            return codigo, saida.getvalue(), pathlib.Path(pasta, "runs.log").exists()
+
+    def test_recusa_sem_autorizacao_do_ticket(self):
+        for estado in (None, "", "Fable autorizado: BE-0011, BE-002\n", "Fable: BE-001\n"):
+            for nivel in ("forte/fable", "forte/claude-fable-5-2"):
+                with self.subTest(estado=estado, nivel=nivel):
+                    codigo, saida, gravou = self.rodar(estado, nivel)
+                    self.assertEqual(codigo, 1, saida)
+                    self.assertIn("Fable autorizado: BE-001", saida)
+                    self.assertFalse(gravou)
+
+    def test_aceita_ticket_autorizado_e_outros_modelos(self):
+        self.assertEqual(self.rodar("Fable autorizado: BE-002, BE-001 (2026-12-29)\n")[0], 0)
+        self.assertEqual(self.rodar(None, "forte/opus")[0], 0)
+
+    def test_modelo_exato_vai_na_nota_do_end(self):
+        with tempfile.TemporaryDirectory() as pasta, redirect_stdout(io.StringIO()):
+            runlog.main([pasta, "start", "scaffold-tester", "BE-001", "forte/opus", "25", "--id", "a1"])
+            codigo = runlog.main([pasta, "end", "scaffold-tester", "BE-001", "ok", "--tokens", "10", "--id", "a1",
+                                  "--modelo", "claude-opus-5-6", "--nota", "suíte verde"])
+            texto = pathlib.Path(pasta, "runs.log").read_text(encoding="utf-8")
+        self.assertEqual(codigo, 0)
+        self.assertIn("| 10 tokens | modelo claude-opus-5-6; suíte verde | tentativa a1", texto)
+
+
 if __name__ == "__main__":
     unittest.main()

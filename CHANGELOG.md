@@ -18,6 +18,12 @@ Todas as mudanças relevantes do molbytes.scaffold.
   correções antes de lançar, para as liberações irem numa pergunta só.
 - Estágios 7, 8 e 11: com pouca memória livre, menos implementadores por onda e
   suíte em partes, uma por vez.
+- Claude Code: Fable como último recurso para o ticket que falhou em forte, só
+  com o sim do usuário. O `runlog.py start` recusa sem `Fable autorizado:
+  <ticket>` no `state.md`.
+- Modelos sempre na versão mais nova: nome curto onde existe e, no Codex, a
+  lista de modelos conferida no início da rodada. `runlog.py end --modelo`
+  grava o ID exato.
 - Estágio 9: os arquivos que o semgrep leu só em parte ficam em
   `security/semgrep-parcial.txt` e passam pela revisão manual.
 

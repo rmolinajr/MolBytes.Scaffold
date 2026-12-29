@@ -103,6 +103,7 @@ que já estava escrita e foi quebrada pede um nível mais forte, não mais texto
 | Regra | Nível | Onde |
 |---|---|---|
 | Todo subagente com modelo explícito | 📝 Prompt | `SKILL.md`, `plataformas.md` |
+| Fable só com o sim do usuário, ticket a ticket (`Fable autorizado:` no `state.md`) | 🧭 Pausa → 🧪 Script | `scripts/runlog.py start`, `model-routing.md` |
 | Todo subagente no `runs.log`, com orçamento de tempo; travado ou parcial vira ação | 📝 Prompt | `watchdog.md` |
 | Linha do `runs.log` com hora do relógio, minutos calculados e status da lista; turnos e motivo na nota | 🧪 Script | `scripts/runlog.py`, `watchdog.md` |
 | END com o total de tokens; sem ele, só com `--sem-tokens` dito de propósito, e o total que chega depois completa o END (`runlog.py tokens`) | 🧪 Script | `scripts/runlog.py`, `watchdog.md` |

@@ -7,7 +7,7 @@ passou a contar errado. O script carimba a hora, calcula os minutos pelo
 relógio e só aceita os status da lista. Só biblioteca padrão do Python 3.8+.
 
     python runlog.py <documentos> start <agente> <ticket> <nível>/<modelo> <orçamento min> [--id ID]
-    python runlog.py <documentos> end <agente> <ticket> <ok|parcial|travado|falhou> (--tokens N | --sem-tokens) [--id ID] [--turnos N] [--nota TEXTO] [--duracao-ms N]
+    python runlog.py <documentos> end <agente> <ticket> <ok|parcial|travado|falhou> (--tokens N | --sem-tokens) [--id ID] [--turnos N] [--nota TEXTO] [--duracao-ms N] [--modelo ID]
     python runlog.py <documentos> tokens --id <ID> <N>
     python runlog.py <documentos> abertos
 
@@ -42,6 +42,14 @@ no meio, e cada parcial custava uma tentativa inteira.
 `<documentos>/mapa-diff.txt` falta ou está vazio (mapa-codigo.md,
 "Atualizar"). O architect não tem shell: em execuções reais, sem a lista do
 diff, ele atualizou o mapa por pistas e pediu segunda passagem.
+
+`start` com o modelo Fable (`forte/fable`) recusa sem a linha
+`Fable autorizado: <ticket>` no `state.md`: o uso é decisão do usuário, ticket
+a ticket (model-routing.md, "Fable").
+
+`--modelo` grava na nota o ID exato do modelo que rodou (ex.:
+`claude-opus-5-6`), quando a plataforma o mostra: o nome curto aponta para a
+versão mais nova, e sem o ID não dá para comparar uma versão com outra.
 
 Formato (watchdog.md):
 
@@ -173,6 +181,21 @@ def conferir_mapa(pasta: Path, agente: str, ticket: str) -> None:
         f"(mapa-codigo.md, «Atualizar»); diff vazio: o mapa está em dia, não lance o architect")
 
 
+def conferir_fable(pasta: Path, ticket: str, nivel: str) -> None:
+    """Fable só sai com o ticket na linha `Fable autorizado:` do `state.md`."""
+    if not re.search(r"(?<![a-z])fable(?![a-z])", nivel, re.I):
+        return
+    estado = pasta / "state.md"
+    texto = estado.read_text(encoding="utf-8-sig") if estado.exists() else ""
+    ticket = _limpo(ticket)
+    for linha in re.findall(r"^[ \t]*(?:- +)?\**Fable autorizado\**:\**(.*)$", texto, re.M | re.I):
+        if re.search(rf"(?<![\w-]){re.escape(ticket)}(?![\w-])", linha):
+            return
+    raise ValueError(
+        f"o uso do Fable em {ticket} não está autorizado. Pergunte ao usuário (model-routing.md, «Fable») e, com o "
+        f"sim, grave em {estado} a linha `Fable autorizado: {ticket} (<data>)`")
+
+
 def completar_tokens(texto: str, tentativa: str, tokens: str) -> tuple:
     """(texto novo, linha nova): o END da tentativa com `? tokens` passa a ter o total."""
     _validar_id(tentativa)
@@ -270,7 +293,7 @@ def linha_start(quando: datetime, agente: str, ticket: str, nivel: str, orcament
 
 def linha_end(texto: str, quando: datetime, agente: str, ticket: str, status: str,
               tokens: str | None = None, turnos: str | None = None, nota: str | None = None,
-              tentativa: str | None = None, duracao_ms: str | None = None) -> str:
+              tentativa: str | None = None, duracao_ms: str | None = None, modelo: str | None = None) -> str:
     status = status.strip().lower()
     if status not in STATUS:
         raise ValueError(f"status {status!r} fora da lista: {', '.join(STATUS)} (o resto vai em --nota)")
@@ -304,7 +327,8 @@ def linha_end(texto: str, quando: datetime, agente: str, ticket: str, status: st
         raise ValueError(f"tokens deve ser um número, não {tokens!r}")
     if turnos is not None and not re.fullmatch(r"\d+", turnos.strip()):
         raise ValueError(f"turnos deve ser um número, não {turnos!r}")
-    extra = "; ".join(x for x in [f"turnos {turnos.strip()}" if turnos else "", _limpo(nota or ""), atraso] if x)
+    extra = "; ".join(x for x in [f"turnos {turnos.strip()}" if turnos else "", f"modelo {_limpo(modelo)}" if modelo else "",
+                                  _limpo(nota or ""), atraso] if x)
     campos = [quando.isoformat(), "END", agente, ticket, status, str(minutos), f"{tokens.strip() if tokens else '?'} tokens"]
     if extra or aberto["tentativa"] is not None:
         campos.append(extra)
@@ -386,6 +410,7 @@ def main(args: list) -> int:
             tentativa = opcoes["--id"] if opcoes["--id"] is not None else uuid4().hex
             nova = linha_start(agora(), *soltos, tentativa=tentativa)
             conferir_estagio(pasta, soltos[0], soltos[1])
+            conferir_fable(pasta, soltos[1], soltos[2])
             conferir_reconhecimento(pasta, soltos[0], soltos[1])
             conferir_tamanho(pasta, soltos[0], soltos[1])
             conferir_mapa(pasta, soltos[0], soltos[1])
@@ -393,7 +418,7 @@ def main(args: list) -> int:
         elif comando == "end":
             sem_tokens = "--sem-tokens" in resto
             opcoes, soltos = _opcoes([a for a in resto if a != "--sem-tokens"],
-                                    ("--tokens", "--turnos", "--nota", "--id", "--duracao-ms"))
+                                    ("--tokens", "--turnos", "--nota", "--id", "--duracao-ms", "--modelo"))
             if len(soltos) != 3:
                 print(uso)
                 return 2
@@ -431,7 +456,7 @@ def main(args: list) -> int:
             else:
                 nova = linha_end(texto, agora(), *soltos, tokens=opcoes["--tokens"],
                                  turnos=opcoes["--turnos"], nota=opcoes["--nota"], tentativa=opcoes["--id"],
-                                 duracao_ms=opcoes["--duracao-ms"])
+                                 duracao_ms=opcoes["--duracao-ms"], modelo=opcoes["--modelo"])
             separador = "" if not texto or texto.endswith("\n") else "\n"
             with arquivo.open("a", encoding="utf-8", newline="\n") as saida:
                 saida.write(f"{separador}{nova}\n")

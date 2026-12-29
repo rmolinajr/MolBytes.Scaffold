@@ -649,7 +649,7 @@ Pergunte antes só quando a correção:
 - apaga ou transforma dado, ou não dá para desfazer;
 - muda teste travado sem autorização ("Trava dos testes" em
   `plano-de-teste.md` continua valendo);
-- já falhou 2 vezes;
+- já falhou 2 vezes (no Claude Code, ofereça o Fable: `model-routing.md`);
 - depende de algo que só o usuário tem (conta, credencial, dado real).
 
 Junte essas perguntas numa só, cada uma com a sua recomendação, e siga com o que
