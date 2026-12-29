@@ -77,7 +77,8 @@ com o plano. Mudança fora dessas aprovações segue a conferência abaixo.
 
 **Ao fechar o 8, o 9 e o 10,** o `validar-estado.py transicao` confere o plano
 e a trava: item automatizado fora de `passou` ou `aceito`, `teste:` sem
-entrada em `testes-travados.txt` e travado que mudou desde `Testes travados:`.
+entrada em `testes-travados.txt`, travado que mudou desde `Testes travados:` e
+teste criado por uma correção depois do commit do passo 1 e fora da lista.
 Resolva ali. Em execuções reais, isso só aparecia no gate do 11, dois estágios
 depois da causa.
 
@@ -102,7 +103,7 @@ estabilizar, e ele não entra na quarentena.
   volta ao implementador com "o teste não muda").
 - Teste novo que uma correção criou (ex.: o de reprodução de um
   `SECURITY-00X`) entra em `testes-travados.txt` quando a correção é aceita,
-  e `Testes travados:` passa a ser o `HEAD`.
+  no mesmo comando do commit dela, e `Testes travados:` passa a ser o `HEAD`.
 
 ## 8.3 Corrigir as falhas (automático)
 

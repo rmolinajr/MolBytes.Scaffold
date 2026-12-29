@@ -231,6 +231,26 @@ class Validador(unittest.TestCase):
                 resultado = self.verificar(*passo, codigo=1)
                 self.assertTrue(any("sem entrada em testes-travados.txt" in r for r in resultado["bloqueios"]))
 
+    def test_teste_criado_por_correcao_precisa_entrar_na_trava(self):
+        self.preparar_gate()
+        self.fechar_ate(10)
+        self.git("commit", "-q", "--allow-empty", "-m", "scaffold(8): testes do plano")
+        (self.repo / "test_correcao.py").write_text("valor = 1\n", encoding="utf-8")
+        (self.repo / "ClassTestData.cs").write_text("class ClassTestData {}\n", encoding="utf-8")
+        passo = ("transicao", "10", "11")
+        aviso = "Teste criado depois da trava sem entrada em testes-travados.txt: test_correcao.py."
+        self.assertEqual(self.verificar(*passo, codigo=1)["bloqueios"], [aviso])
+        # Avançar `Testes travados:` para o commit da correção não esconde o teste.
+        self.git("add", "test_correcao.py", "ClassTestData.cs")
+        self.git("commit", "-qm", "fix REVIEW-1")
+        estado = self.docs / "state.md"
+        base = self.git("rev-parse", "HEAD~2")
+        estado.write_text(estado.read_text(encoding="utf-8").replace(
+            f"Testes travados: {base}", f"Testes travados: {self.git('rev-parse', 'HEAD')}"), encoding="utf-8")
+        self.assertEqual(self.verificar(*passo, codigo=1)["bloqueios"], [aviso])
+        self.gravar("testes-travados.txt", "test cálculo.py\ntest_correcao.py\n")
+        self.verificar(*passo)
+
     def test_transicao_confere_o_codigo_com_documentos_externos(self):
         self.preparar_gate(externo=True)
         self.fechar_ate(8)

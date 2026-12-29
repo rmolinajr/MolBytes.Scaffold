@@ -408,6 +408,11 @@ Para cada onda, em ordem:
   arquivo compartilhado: vai para o estágio 8, e a suíte da onda não cresce
   por causa dele. Limite de implementadores por onda que a plataforma ou o
   usuário impõe vai no `--max-por-onda N`, não numa fila.
+- **Memória livre.** Antes de cada onda e de cada suíte completa (também no 8 e
+  no 11), veja a memória livre da máquina. Abaixo de ~20%, replaneje com
+  `--max-por-onda` menor e rode as partes da suíte uma por vez. Em execuções
+  reais, implementadores e suítes em paralelo além da memória deram dezenas de
+  falhas falsas por tempo esgotado e processo morto.
 - **Modo alteração:** o ticket traz a lista `docs`; o implementador atualiza
   esses documentos junto com o código.
 - **Modo novo:** depois do commit da última onda, gere o `mapa-codigo.md`
@@ -533,6 +538,12 @@ no fim deste arquivo): um ticket `FIX-REVIEW-<n>` por crítico, no nível forte
 podem dividir um ticket. Sugestão fica no relatório. Depois mostre o resumo ao
 usuário: o que foi achado, o que foi corrigido (com o commit) e as sugestões.
 Pare só se sobrar decisão dele; sem nenhuma, siga para o estágio 11.
+
+Com os tickets do lote escritos, e antes de lançar o primeiro, rode
+`scripts/travados-afetados.py <documentos> --correcoes <id> <id> ...` e leia os
+travados listados: o que exige o comportamento a corrigir vai ao usuário, todos
+numa pergunta só. Os aprovados entram em `testes_alterados` do ticket. Vale
+também para as correções do 9.3.
 
 ## 11. final → testes + rescan + gate
 
@@ -660,6 +671,8 @@ escreva antes `.project/tickets/<id>.md`, com até ~2 mil caracteres:
 - **problema:** a falha resumida (erro, arquivo:linha, saída filtrada);
 - **arquivos:** os que ele pode mexer (os do ticket de origem e os apontados
   pela falha);
+- **muda** e **testes_alterados** (opcionais): os nomes que a correção altera e
+  os travados que o usuário liberou, em crase;
 - **teste:** o que precisa passar no fim (o do item, o de reprodução ou a
   suíte da área);
 - **critério:** quando está corrigido;

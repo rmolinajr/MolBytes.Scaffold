@@ -7,6 +7,7 @@ estágio 7, sem o sim do usuário. Este script faz a medição grossa antes da
 pausa de aprovação. Só biblioteca padrão do Python 3.8+.
 
     python travados-afetados.py <documentos> [--repo PASTA]
+    python travados-afetados.py <documentos> --correcoes FIX-REVIEW-1 SECURITY-002 ... [--repo PASTA]
 
 Lê `tickets.yaml` e `testes-travados.txt` (um caminho de teste por linha,
 relativo à raiz do projeto; `#` começa comentário). Para cada ticket, tira os
@@ -28,6 +29,12 @@ que nada do que existe muda.
 
 Cada achado vai ao usuário na pausa: entra em `testes_alterados` (com o
 motivo) ou é descartado com motivo. É aviso, não bloqueio das ondas.
+
+Com `--correcoes`, mede os tickets de correção (`<documentos>/tickets/<id>.md`)
+em vez do `tickets.yaml`, antes de lançar o lote: os caminhos em crase dos
+campos `arquivos`, `muda` e `testes_alterados`. Em rodadas reais, a correção
+parava no meio porque um travado exigia o defeito, e cada uma virava uma
+pergunta separada ao usuário.
 
 Código de saída: 0 sem achados; 1 com achados; 2 uso errado ou arquivo que
 falta. `--repo`: raiz do projeto (padrão: a do git da pasta atual, ou a pasta
@@ -147,6 +154,22 @@ def chamadores(indice: list, textos: dict) -> dict:
     return achados
 
 
+def ler_correcao(pasta: Path, tid: str) -> dict:
+    """O ticket de correção no formato do índice: itens em crase de `arquivos`, `muda` e `testes_alterados`."""
+    campos, atual = {}, None
+    for linha in (pasta / "tickets" / f"{tid}.md").read_text(encoding="utf-8-sig").splitlines():
+        campo = re.match(r"\s*(?:[-*+]\s+)?\*\*([^*:]+):?\*\*\s*:?|\s*(?:[-*+]\s+)?(arquivos|muda|testes_alterados)\s*:",
+                         linha, re.I)
+        if campo or re.match(r"\s*#", linha):
+            atual = (campo[1] or campo[2]).strip().lower() if campo else None
+        if atual:
+            campos.setdefault(atual, []).extend(re.findall(r"`([^`]+)`", linha))
+    if not campos.get("arquivos"):
+        raise ValueError(f"{tid}: campo `arquivos` sem caminho em crase")
+    return {"id": tid, "arquivos": campos["arquivos"], "muda": campos.get("muda"),
+            "testes_alterados": campos.get("testes_alterados", [])}
+
+
 def ler_travados(texto: str) -> list:
     caminhos = []
     for linha in texto.splitlines():
@@ -186,21 +209,26 @@ def _repo_padrao() -> Path:
 def main(args: list) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    uso = "uso: python travados-afetados.py <documentos> [--repo PASTA]"
-    repo_arg, soltos, i = None, [], 0
+    uso = "uso: python travados-afetados.py <documentos> [--correcoes ID ...] [--repo PASTA]"
+    repo_arg, correcoes, soltos, i = None, None, [], 0
     while i < len(args):
         if args[i] == "--repo" and i + 1 < len(args):
             repo_arg, i = args[i + 1], i + 2
+        elif args[i] == "--correcoes":
+            correcoes, i = [], i + 1
+            while i < len(args) and not args[i].startswith("--"):
+                correcoes.append(args[i])
+                i += 1
         else:
             soltos.append(args[i])
             i += 1
-    if len(soltos) != 1:
+    if len(soltos) != 1 or correcoes == []:
         print(uso)
         return 2
     pasta = Path(soltos[0])
     repo = Path(repo_arg) if repo_arg else _repo_padrao()
     indice_arq, travados_arq = pasta / "tickets.yaml", pasta / "testes-travados.txt"
-    if not indice_arq.exists():
+    if correcoes is None and not indice_arq.exists():
         print(f"erro: {indice_arq} não existe")
         return 2
     if not repo.is_dir():
@@ -210,9 +238,10 @@ def main(args: list) -> int:
         print("sem testes-travados.txt: nenhum teste travado a conferir")
         return 0
     try:
-        indice = ondas.ler_indice(indice_arq.read_text(encoding="utf-8-sig"))
+        indice = ([ler_correcao(pasta, tid) for tid in dict.fromkeys(correcoes)] if correcoes
+                  else ondas.ler_indice(indice_arq.read_text(encoding="utf-8-sig")))
     except (OSError, ValueError) as erro:
-        print(f"erro: {indice_arq}: {erro}")
+        print(f"erro: {pasta / 'tickets' if correcoes else indice_arq}: {erro}")
         return 2
     travados = ler_travados(travados_arq.read_text(encoding="utf-8-sig"))
     faltam = [c for c in travados if not (repo / c).is_file()]
@@ -266,6 +295,10 @@ def main(args: list) -> int:
         print(f"{tid}: {len(lista)} travado(s) citam tipos do ticket e não estão em `testes_alterados`")
         for caminho, nomes in lista:
             print(f"  {caminho} ({', '.join(nomes)})")
+    if correcoes:
+        print(f"{total} achado(s) em {len({*achados, *pelo_nome})} correção(ões). Leia cada travado: só o que exige o "
+              "comportamento a corrigir vai ao usuário, todos numa pergunta só, antes de lançar o lote.")
+        return 1
     print(f"{total} achado(s) em {len({*achados, *pelo_nome})} ticket(s). Mostre cada um ao usuário: entra em "
           "`testes_alterados` com o motivo ou é descartado com motivo.")
     return 1

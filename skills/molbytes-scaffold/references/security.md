@@ -113,6 +113,8 @@ docker run --rm -v "$GIT_SRC:/src:ro" -v "$OUT:/out" zricethezav/gitleaks:v8.30.
 
 # Padrões inseguros no código (OWASP, injeção, etc.)
 docker run --rm -v "$SRC:/src:ro" -v "$OUT:/out" semgrep/semgrep:1.178.0 semgrep scan --metrics off --disable-version-check --config p/default --config p/owasp-top-ten --config p/secrets --exclude .project --json -o /out/semgrep.json /src
+# Arquivos que o semgrep não leu ou leu só em parte (erro de análise)
+python -X utf8 -c "import json, sys; print('\n'.join(sorted({e['path'] for e in json.load(open(sys.argv[1], encoding='utf-8'))['errors'] if e.get('path')})))" "$RAW/semgrep.json" > "$DOCS/security/semgrep-parcial.txt"
 
 # Dependências vulneráveis, segredos e configuração (Dockerfile, compose)
 docker run --rm -v "$SRC:/src:ro" -v "$OUT:/out" aquasec/trivy:0.74.0 fs --skip-version-check --scanners vuln,secret,misconfig --skip-dirs "**/.project" --format json -o /out/trivy.json /src
@@ -136,6 +138,11 @@ refs, em 2 min).
 Se o Docker não estiver rodando, avise o usuário em vez de pular as ferramentas.
 
 ### 9.1b Revisão manual (scaffold-security, forte)
+
+Arquivo em `security/semgrep-parcial.txt` teve erro de análise: ali, a falta de
+achado não prova nada. Leia linha a linha os que a rodada mudou (modo novo:
+todos os que tratam entrada, acesso ou dado sensível) e diga no relatório
+quantos ficaram sem leitura. No rescan, confira os que entraram na lista.
 
 Depois das ferramentas, revisar o código contra:
 - OWASP Top 10 (controle de acesso, injeção, autenticação, configuração...);

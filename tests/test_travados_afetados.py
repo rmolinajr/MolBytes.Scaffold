@@ -218,6 +218,43 @@ class NomesQueMudam(BaseMuda):
             ta.arquivos_do_repo = original
 
 
+class Correcoes(Base):
+    """`--correcoes`: tickets de correção medidos antes de lançar o lote."""
+
+    def correcao(self, tid, texto):
+        arq = self.docs / "tickets" / f"{tid}.md"
+        arq.parent.mkdir(exist_ok=True)
+        arq.write_text(texto, encoding="utf-8")
+
+    def rodar_correcoes(self, *ids):
+        saida = io.StringIO()
+        with redirect_stdout(saida):
+            codigo = ta.main([str(self.docs), "--correcoes", *ids, "--repo", str(self.repo)])
+        return codigo, saida.getvalue()
+
+    def test_mede_o_lote_sem_o_tickets_yaml(self):
+        (self.docs / "tickets.yaml").unlink()
+        self.correcao("FIX-REVIEW-1", "- **id:** FIX-REVIEW-1\n- **arquivos:**\n  - `src/Estoque/EstoqueService.cs`\n"
+                                      "- **testes_alterados:** `tests/CatalogoTests.cs` (aprovado)\n"
+                                      "- **teste:** `src/Views/Tela.xaml.cs`\n")
+        self.correcao("SECURITY-002", "- **arquivos:** `src/Views/Tela.xaml.cs`\n- **muda:** `Tela`\n")
+        codigo, texto = self.rodar_correcoes("FIX-REVIEW-1", "SECURITY-002")
+        self.assertEqual(codigo, 1, texto)
+        self.assertIn("  tests/EstoqueServiceTests.cs (EstoqueService)", texto)
+        self.assertIn("  tests/TelaTests.cs (Tela)", texto)
+        self.assertNotIn("tests/CatalogoTests.cs", texto)
+        self.assertIn("2 achado(s) em 2 correção(ões)", texto)
+        self.assertIn("numa pergunta só", texto)
+
+    def test_sem_achado_sem_arquivos_e_sem_ticket(self):
+        self.correcao("FIX-1", "- **arquivos:** `README.md`\n")
+        self.correcao("FIX-2", "- **problema:** nada\n")
+        self.assertEqual(self.rodar_correcoes("FIX-1")[0], 0)
+        self.assertEqual(self.rodar_correcoes("FIX-2")[0], 2)
+        self.assertEqual(self.rodar_correcoes("FIX-3")[0], 2)
+        self.assertEqual(self.rodar_correcoes()[0], 2)
+
+
 class RuidoDoNome(BaseMuda):
     """Medido numa rodada real: cache gerado e nome genérico escondiam os achados que importam."""
 
