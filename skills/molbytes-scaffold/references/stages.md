@@ -454,7 +454,9 @@ Siga `references/security.md`, parte C, na ordem:
 3. Se não sobrar crítico, alto ou médio: vá para o estágio 10.
 4. Crítico, alto e **médio** se corrigem, sem perguntar ("Corrigir sem
    perguntar", no fim deste arquivo). Risco que o usuário decidir aceitar vira
-   registro em `.project/security/accepted.md` com a justificativa dele.
+   registro em `.project/security/accepted.md`, uma linha que começa pelo id
+   (`- SECURITY-00X: <motivo dele> (<data>)`), e `status: aceito` no
+   `findings.yaml`.
 5. **9.3 fix** — para cada SECURITY-00X a corrigir, escreva o ticket de
    correção `SECURITY-00X` e lance um `scaffold-implementer` no nível forte. Primeiro ele escreve o teste que
    reproduz a falha (precisa falhar), depois corrige.
@@ -568,7 +570,10 @@ também para as correções do 9.3.
    - todo item automatizado do plano está `passou` ou `aceito` (itens `manual`
      não bloqueiam). Modo novo: todos os testes passam. Modo alteração: as
      falhas e os intermitentes do ponto de partida seguem a regra abaixo;
-   - não há achado crítico ou alto aberto;
+   - não há achado crítico ou alto aberto. O que o usuário aceitou, com o
+     motivo em `accepted.md`, não bloqueia, mas o script sai com 3
+     (`com_pendencias`) e o resultado é "concluído com pendências", nunca
+     "concluído". O relatório lista cada um; não pergunte de novo;
    - todo achado médio aberto está em `accepted.md`;
    - **modo alteração:** nenhuma falha de teste nova em relação ao ponto de
      partida (falha de teste de `testes-intermitentes.txt` não conta e vai

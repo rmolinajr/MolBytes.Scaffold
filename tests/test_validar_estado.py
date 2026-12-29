@@ -34,7 +34,7 @@ class Validador(unittest.TestCase):
         )
         self.assertEqual(cmd.returncode, codigo, cmd.stdout + cmd.stderr)
         resultado = json.loads(cmd.stdout)
-        self.assertEqual(resultado["status"], ("ok", "bloqueado", "inconclusivo")[codigo])
+        self.assertEqual(resultado["status"], ("ok", "bloqueado", "inconclusivo", "com_pendencias")[codigo])
         return resultado
 
     def git(self, *args):
@@ -190,6 +190,31 @@ class Validador(unittest.TestCase):
                                              "- id: SECURITY-002\n  severidade: alta\n  status: divida\n  preexistente: true\n")
         self.gravar("security/accepted.md", "- SECURITY-001: usuário aceitou em ambiente isolado.\n")
         self.verificar("gate")
+
+    def test_gate_critico_ou_alto_aceito_com_motivo_termina_com_pendencias(self):
+        self.preparar_gate()
+        for registro in ("| Achado | Severidade | Risco |\n|---|---|---|\n| SECURITY-001 | alta | já existia, card próprio |\n",
+                         "- SECURITY-001: usuário aceitou, já existia antes.\n",
+                         "## SECURITY-001 (crítica) - leitura sem login\n\nAceito em 2026-01-02.\n"):
+            for severidade in ("crítica", "alta"):
+                with self.subTest(registro=registro, severidade=severidade):
+                    self.gravar("security/findings.yaml", f"- id: SECURITY-001\n  severidade: {severidade}\n  status: aceito\n")
+                    self.gravar("security/accepted.md", registro)
+                    resultado = self.verificar("gate", codigo=3)
+                    self.assertEqual(resultado["bloqueios"], [])
+                    self.assertIn("SECURITY-001", resultado["pendencias"][0])
+                    self.assertTrue(any("aceite de SECURITY-001" in m for m in resultado["manual"]))
+
+    def test_gate_critico_ou_alto_sem_aceite_valido_continua_bloqueado(self):
+        self.preparar_gate()
+        for status, registro in (("aceito", ""), ("aceito", "- SECURITY-001\n"), ("aceito", "- SECURITY-0010: outro achado aceito.\n"),
+                                 ("aceito", "Decidido corrigir: SECURITY-001 e o que vier depois.\n"),
+                                 ("aberto", "- SECURITY-001: usuário aceitou, já existia antes.\n"),
+                                 ("divida", "- SECURITY-001: usuário aceitou, já existia antes.\n")):
+            with self.subTest(status=status, registro=registro):
+                self.gravar("security/findings.yaml", f"- id: SECURITY-001\n  severidade: alta\n  status: {status}\n")
+                self.gravar("security/accepted.md", registro)
+                self.assertIn("SECURITY-001", self.verificar("gate", codigo=1)["bloqueios"][0])
 
     def test_gate_bloqueia_teste_conhecido_ausente_da_trava(self):
         self.preparar_gate()
