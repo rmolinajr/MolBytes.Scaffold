@@ -83,7 +83,7 @@ que já estava escrita e foi quebrada pede um nível mais forte, não mais texto
 | Arquivo que o semgrep leu só em parte fica em `security/semgrep-parcial.txt` e passa pela revisão manual | 🧪 Script + 📝 Prompt | `security.md` parte C |
 | Os comandos exatos das ferramentas ficam em `security/comandos.sh`; o rescan roda o mesmo arquivo, e sem ele o 9 não fecha | 🧪 Script | `scripts/validar-estado.py transicao`, `security.md` partes C e D |
 | Defeito achado (teste, segurança crítica a média, code review crítico ou importante, impacto) se corrige sem perguntar; vai ao usuário o que muda regra de negócio, não se desfaz, mexe em teste travado ou falhou 2 vezes | 📝 Prompt → 🧭 Pausa | `stages.md`, "Corrigir sem perguntar" |
-| Só o usuário aceita risco, bug ou falha; médio aceito tem o motivo em `accepted.md` | 🧪 Script (gate) + 📝 Prompt | estágios 9 a 11 |
+| Só o usuário aceita risco, bug ou falha; o aceito tem o motivo em `accepted.md`, e crítico ou alto aceito termina em "concluído com pendências" | 🧪 Script (gate) + 📝 Prompt | estágios 9 a 11 |
 | A correção é conferida pelo auditor, não pelo implementador; 2 tentativas e depois o usuário | 🧭 Pausa | estágio 9.4 |
 | Gate: nenhum crítico ou alto aberto; todo médio aberto está aceito | 🧪 Script | estágio 11 |
 | Sondagem só em conta de teste, credencial por variável ou cofre, chamadas reversíveis | 📝 Prompt | `agents/scaffold-tester.md`, estágio 3 |

@@ -5,7 +5,8 @@
     python validar-estado.py <documentos> gate [--repo <projeto>]
 
 Códigos de saída: 0 verificações válidas, 1 bloqueio, 2 evidência inconclusiva
-ou invocação inválida. Ao fechar o 8, o 9 e o 10, `transicao` também confere o
+ou invocação inválida, 3 gate sem bloqueio mas com achado crítico ou alto que o
+usuário aceitou (`pendencias`): a rodada termina como "concluído com pendências". Ao fechar o 8, o 9 e o 10, `transicao` também confere o
 plano de teste e a trava, inclusive teste criado por uma correção e fora de
 `testes-travados.txt` (no 9, ainda `security/comandos.sh`). O JSON distingue a
 conferência do script das decisões e verificações manuais que ainda cabem ao
@@ -258,7 +259,14 @@ def conferir_testes(pasta: Path, relatorio: dict) -> list:
     return testes_do_plano
 
 
-def conferir_seguranca(pasta: Path, alteracao: bool, bloqueios: list) -> None:
+def aceite_com_motivo(tid: str, registrados: str) -> bool:
+    """Item, linha de tabela ou título que começa pelo id e diz algo sobre ele. Citar o id no meio de um texto não é aceite."""
+    linha = re.search(rf"^[\s|#*`>-]*{re.escape(tid)}(?![\w-])(.*)$", registrados, re.MULTILINE)
+    return bool(linha) and len(re.findall(r"[^\W\d_]", linha.group(1))) >= 10
+
+
+def conferir_seguranca(pasta: Path, alteracao: bool, relatorio: dict) -> None:
+    bloqueios = relatorio["bloqueios"]
     seguranca = pasta / "security"
     achados = texto(seguranca / "findings.yaml")
     if re.search(r"^(?:achados|findings):", achados, re.MULTILINE):
@@ -282,7 +290,13 @@ def conferir_seguranca(pasta: Path, alteracao: bool, bloqueios: list) -> None:
             continue
         if situacao == "divida" and alteracao and item.get("preexistente", "").lower() == "true":
             continue
-        if severidade in {"critica", "alta"}:
+        if severidade in {"critica", "alta"} and situacao == "aceito":
+            if aceite_com_motivo(tid, registrados):
+                relatorio["pendencias"].append(f"Achado {tid} de severidade {severidade} aceito pelo usuário.")
+                relatorio["manual"].append(f"Confirmar que o aceite de {tid} em security/accepted.md é decisão do usuário.")
+            else:
+                bloqueios.append(f"Achado {tid} de severidade {severidade} aceito sem motivo em security/accepted.md.")
+        elif severidade in {"critica", "alta"}:
             bloqueios.append(f"Achado {tid} de severidade {severidade} segue sem correção ({situacao}).")
         elif not re.search(rf"(?<![\w-]){re.escape(tid)}(?![\w-])", registrados):
             bloqueios.append(f"Achado médio {tid} sem registro em security/accepted.md.")
@@ -373,7 +387,7 @@ def conferir_gate(pasta: Path, repo_arg: Path | None, estado: str, alteracao: bo
     relatorio["manual"].extend(MANUAL_GATE)
     repo = conferir_plano_e_trava(pasta, repo_arg, estado, relatorio)
     try:
-        conferir_seguranca(pasta, alteracao, bloqueios)
+        conferir_seguranca(pasta, alteracao, relatorio)
     except (OSError, ValueError) as erro:
         inconclusivos.append(f"security/findings.yaml: {erro}.")
     if repo is None:
@@ -398,7 +412,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     pasta = args.documentos.resolve()
     relatorio = {"proximo_estagio": None, "pausa_ate": None, "onda": None,
-                 "bloqueios": [], "inconclusivos": [], "manual": []}
+                 "bloqueios": [], "inconclusivos": [], "pendencias": [], "manual": []}
     try:
         estado = texto(pasta / "state.md")
     except (OSError, UnicodeError) as erro:
@@ -426,8 +440,8 @@ def main(argv: list[str] | None = None) -> int:
                 relatorio["bloqueios"].append(f"Gate fora do estágio 11: próximo estágio é {proximo}.")
             conferir_gate(pasta, args.repo, estado, alteracao, relatorio)
 
-    codigo = 1 if relatorio["bloqueios"] else 2 if relatorio["inconclusivos"] else 0
-    relatorio["status"] = ("ok", "bloqueado", "inconclusivo")[codigo]
+    codigo = 1 if relatorio["bloqueios"] else 2 if relatorio["inconclusivos"] else 3 if relatorio["pendencias"] else 0
+    relatorio["status"] = ("ok", "bloqueado", "inconclusivo", "com_pendencias")[codigo]
     print(json.dumps(relatorio, ensure_ascii=True))
     return codigo
 

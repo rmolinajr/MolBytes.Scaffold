@@ -2,6 +2,14 @@
 
 Todas as mudanças relevantes do molbytes.scaffold.
 
+## v0.40.0
+
+- Gate: achado crítico ou alto que o usuário aceitou, com `status: aceito` e o
+  motivo em `accepted.md`, não bloqueia mais. O `validar-estado.py gate` sai com
+  3 (`com_pendencias`) e a rodada termina como "concluído com pendências", nunca
+  "concluído". Sem motivo, ou ainda `aberto`, continua bloqueando. Antes, o gate
+  acusava de novo em cada ciclo o que o usuário já tinha decidido.
+
 ## v0.39.0
 
 - Defeito achado se corrige sem perguntar: falha de teste, achado de segurança
