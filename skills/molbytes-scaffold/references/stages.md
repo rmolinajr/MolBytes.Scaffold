@@ -447,9 +447,9 @@ Siga `references/security.md`, parte C, na ordem:
    bloqueiam; você (não o agente, que só escreve em `security/`) os copia para
    `risks.yaml` em `tech_debt`, com `origem: SECURITY-00X`.
 3. Se não sobrar crítico, alto ou médio: vá para o estágio 10.
-4. Se houver **médio**: pergunte ao usuário, para cada um, "corrigir" ou
-   "aceitar o risco". Aceite vira registro em `.project/security/accepted.md`
-   com a justificativa dele.
+4. Crítico, alto e **médio** se corrigem, sem perguntar ("Corrigir sem
+   perguntar", no fim deste arquivo). Risco que o usuário decidir aceitar vira
+   registro em `.project/security/accepted.md` com a justificativa dele.
 5. **9.3 fix** — para cada SECURITY-00X a corrigir, escreva o ticket de
    correção `SECURITY-00X` e lance um `scaffold-implementer` no nível forte. Primeiro ele escreve o teste que
    reproduz a falha (precisa falhar), depois corrige.
@@ -461,7 +461,7 @@ Siga `references/security.md`, parte C, na ordem:
 Commit ao fim do 9.2 (`scaffold(9): security triage`) e a cada ticket
 verificado (`scaffold(9): fix SECURITY-00X`).
 
-## 10. code-review → scaffold-reviewer (pausa)
+## 10. code-review → scaffold-reviewer (pausa só se houver decisão)
 
 O reviewer não altera código; ele mesmo grava `.project/code-review-report.md`
 com achados classificados como crítico/importante/sugestão, cada um com
@@ -513,19 +513,26 @@ Diff: <base_commit>..<HEAD> · Atualizado: <data>
 - O reviewer só lê o repositório e roda testes. Nunca escreve em banco, não
   se conecta a banco ou serviço de verdade e não chama serviço externo.
 
-Na pausa, junto dos críticos do code review:
+Junto dos críticos do code review:
 
 - todo `bug` e todo problema "Entre tickets" entram como críticos;
-- cada `não provado` de impacto `alto` vai ao usuário, um por vez:
-  **corrigir** (ticket `FIX-IMPACTO-<n>`, no nível forte) ou **aceitar**
-  (a coluna "Decisão" recebe `aceito: <motivo dele>`). Os `difícil` primeiro.
+- cada `não provado` de impacto `alto` se corrige (ticket `FIX-IMPACTO-<n>`, no
+  nível forte: o código passa a tratar o caso, com teste). Os `difícil`
+  primeiro. Se só uma consulta ou conta do usuário responde, vai a ele com o
+  "Como conferiu"; aceite dele entra na coluna "Decisão" como
+  `aceito: <motivo dele>`.
 
 O orquestrador grava a coluna "Decisão" (`FIX-IMPACTO-<n>` ou `aceito: ...`);
 o reviewer não a preenche.
 
-Apresente o resumo ao usuário e **pergunte** se quer que os críticos sejam
-corrigidos antes de seguir: um ticket de correção `FIX-REVIEW-<n>` por crítico,
-no nível forte (`FIX-IMPACTO-<n>` para os que vêm do `impacto.md`).
+### Correções
+
+Corrija os críticos e os importantes, sem perguntar ("Corrigir sem perguntar",
+no fim deste arquivo): um ticket `FIX-REVIEW-<n>` por crítico, no nível forte
+(`FIX-IMPACTO-<n>` para os que vêm do `impacto.md`); importantes da mesma área
+podem dividir um ticket. Sugestão fica no relatório. Depois mostre o resumo ao
+usuário: o que foi achado, o que foi corrigido (com o commit) e as sugestões.
+Pare só se sobrar decisão dele; sem nenhuma, siga para o estágio 11.
 
 ## 11. final → testes + rescan + gate
 
@@ -566,8 +573,10 @@ no nível forte (`FIX-IMPACTO-<n>` para os que vêm do `impacto.md`).
      entra no relatório e o resultado é "concluído com pendências";
    - o `Commit:` do `mapa-codigo.md` cobre o código: diff dele até o `HEAD`
      do código vazio.
-   Se algo falhar, mostre o motivo e pergunte ao usuário: corrigir agora, ou
-   encerrar como "concluído com pendências" (registrado no relatório).
+   Se algo falhar, mostre o motivo, corrija sem perguntar ("Corrigir sem
+   perguntar") e rode o gate de novo. Encerrar como "concluído com pendências"
+   (registrado no relatório) é decisão do usuário, e só para o que uma
+   correção não resolve.
 
    **Premissas abertas:** passando tudo acima, se alguma premissa sobre
    terceiros da spec (`P-0X`) não foi confirmada na conta de teste, por
@@ -612,6 +621,29 @@ ou pedir que você os acompanhe, e um caso falhar:
    `FIX-MANUAL-<n>` e o que ele corrigiu.
 5. `state.md`: pendências e próximo passo. Commit
    `scaffold(11): fix MANUAL-<n>`.
+
+## Corrigir sem perguntar
+
+Defeito que a rodada achou se corrige; não pergunte "corrigir ou aceitar". Vale
+para falha de teste (8 e 11, e falha de onda), achado de segurança crítico, alto
+ou médio (9 e rescan), crítico e importante do code review, `bug`, "Entre
+tickets" e `não provado` de impacto alto (10), e bloqueio do gate. Em execuções
+reais, quase toda essa pergunta teve a mesma resposta (corrigir), e a rodada
+ficava parada à espera dela.
+
+Pergunte antes só quando a correção:
+
+- muda regra de negócio, contrato publicado ou comportamento fora do que a
+  rodada pediu;
+- apaga ou transforma dado, ou não dá para desfazer;
+- muda teste travado sem autorização ("Trava dos testes" em
+  `plano-de-teste.md` continua valendo);
+- já falhou 2 vezes;
+- depende de algo que só o usuário tem (conta, credencial, dado real).
+
+Junte essas perguntas numa só, cada uma com a sua recomendação, e siga com o que
+não depende delas. Aceitar risco, bug ou falha de teste continua sendo decisão
+do usuário: nunca marque `aceito` por conta própria para seguir em frente.
 
 ## Ticket de correção (implementador fora da onda)
 

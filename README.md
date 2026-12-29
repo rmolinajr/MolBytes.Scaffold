@@ -48,8 +48,8 @@ It never writes production code itself.
 | 6 | model routing and waves | `scaffold-router` + `scripts/ondas.py` | `.project/agent-map.json` | **approve plan and cost** |
 | 7 | parallel implementation in waves | `scaffold-implementer` | code | — |
 | 8 | test plan → run → fix failures | `scaffold-tester` + `scaffold-implementer` | `.project/plano-de-teste.yaml` + tests | if a fix fails twice |
-| 9 | security: audit → triage → fix → verify | `scaffold-security` + `scaffold-implementer` | `.project/security/` | medium findings |
-| 10 | code review (+ impact outside the diff, when changing a system) | `scaffold-reviewer` | `.project/code-review-report.md` (+ `impacto.md`) | **decide on fixes** |
+| 9 | security: audit → triage → fix → verify | `scaffold-security` + `scaffold-implementer` | `.project/security/` | only if a decision is left |
+| 10 | code review (+ impact outside the diff, when changing a system) | `scaffold-reviewer` | `.project/code-review-report.md` (+ `impacto.md`) | only if a decision is left |
 | 11 | final tests + rescan + gate | `scaffold-tester` + `scaffold-security` | `.project/pipeline-report.md` | if blocked |
 
 </details>
@@ -106,7 +106,7 @@ Type in the conversation:
 |---|---|
 | `status` | Table of running subagents (ticket, model, time, budget) and the current stage or wave. |
 | `continue` or `continuar` | After `/compact`: rereads `state.md` and continues from the next step. After `/clear` (cheaper), use `/molbytes:molbytes-scaffold continue`. |
-| `approved` or `aprovado`, or what to change | Answer to the pauses: spec (stage 2), plan and cost (6) and code review (10). |
+| `approved` or `aprovado`, or what to change | Answer to the pauses: spec (stage 2) and plan and cost (6). Defects found in stages 8 to 11 are fixed without asking; you are asked only when the fix needs a decision of yours. |
 
 Recommended in Claude Code: `/model sonnet` in the main session (the heavy
 stages already use opus in the subagents) and, at the points the skill
@@ -142,7 +142,7 @@ starts over light, from `state.md`. `/compact` also works, but costs more.
   the whole round's diff for what it can break outside itself (procedures,
   jobs, config, other systems, old data). Each risk names the fact that
   makes the change safe, checked or not, and whether it is hard to undo.
-  A real bug or an unproven high-impact risk is fixed or accepted by you
+  A real bug or an unproven high-impact risk is fixed, or accepted by you,
   before the gate.
 - **Tests locked by a commit:** after stage 8 writes the tests, their files
   and commit are recorded. After every fix the orchestrator diffs them
@@ -202,7 +202,7 @@ Edit the sources in skills, agents and the Claude Code manifest. Then run
 
 ## Status
 
-The current release is v0.38.0. The pipeline has a history of real projects
+The current release is v0.39.0. The pipeline has a history of real projects
 in Claude Code. CI checks the scripts and the generated adapters. See the
 [platform guides](INSTALL.md), [safeguards](SALVAGUARDAS.md) and
 [release history](CHANGELOG.md). Plan a professional pentest before processing

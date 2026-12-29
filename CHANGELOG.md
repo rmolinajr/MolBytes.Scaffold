@@ -2,6 +2,16 @@
 
 Todas as mudanças relevantes do molbytes.scaffold.
 
+## v0.39.0
+
+- Defeito achado se corrige sem perguntar: falha de teste, achado de segurança
+  crítico, alto ou médio, crítico e importante do code review, impacto fora do
+  diff e bloqueio do gate. A pausa fixa do estágio 10 e a pergunta "corrigir ou
+  aceitar" do 9 saem. O usuário ainda decide quando a correção muda regra de
+  negócio, não se desfaz, mexe em teste travado, falhou 2 vezes ou depende de
+  algo que só ele tem, e só ele aceita um risco. Em execuções reais, a resposta
+  era quase sempre "corrigir", e a rodada parava à espera dela.
+
 ## v0.38.0
 
 - Ticket ganha o campo opcional `muda`: os nomes que ele remove, renomeia ou

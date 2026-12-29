@@ -106,7 +106,7 @@ sem subagente, e lê o topo no começo de cada rodada nova.
 - Se um estágio falhar, pare e explique. Não invente resultados.
 - **Chamar o usuário de volta.** O usuário pode sair enquanto os subagentes
   trabalham. Quando o pipeline parar esperando por ele depois de trabalho
-  feito sem ele (pausa dos estágios 2, 6 e 10, premissa negada, item ou
+  feito sem ele (pausa dos estágios 2 e 6, decisão do 9 ou do 10, premissa negada, item ou
   ticket escalado, estágio que falhou, gate que bloqueou, fim do estágio 11)
   e a plataforma tiver ferramenta de notificação push (`plataformas.md`),
   mande uma com menos de 100 caracteres: `<projeto>: <o que precisa dele>`
@@ -198,7 +198,7 @@ pipeline funciona igual.
 | 7 | implement | `scaffold-implementer` (N em paralelo) | código na raiz | não |
 | 8 | tests (plano → executar → corrigir) | `scaffold-tester` + `scaffold-implementer` | `.project/plano-de-teste.yaml` + testes + relatório | só se a correção falhar 2x |
 | 9 | security (audit → triage → fix → verify) | `scaffold-security` + `scaffold-implementer` | `.project/security/` | só se houver decisão |
-| 10 | code-review (+ impacto fora do diff no modo alteração) | `scaffold-reviewer` | `.project/code-review-report.md` (+ `impacto.md`) | **SIM** |
+| 10 | code-review (+ impacto fora do diff no modo alteração) | `scaffold-reviewer` | `.project/code-review-report.md` (+ `impacto.md`) | só se houver decisão |
 | 11 | final (testes + rescan + gate) | `scaffold-tester` + `scaffold-security`; gate: você | `.project/pipeline-report.md` | só se bloquear |
 
 Instruções detalhadas de cada estágio: `references/stages.md`. Leia a seção do

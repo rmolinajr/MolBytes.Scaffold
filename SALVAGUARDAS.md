@@ -51,7 +51,7 @@ que já estava escrita e foi quebrada pede um nível mais forte, não mais texto
 | Classificação sem ticket faltando, inventado ou repetido, nível inválido ou forte sem motivo | 🧪 Script | `scripts/ondas.py` |
 | Na mesma onda, nenhum arquivo (nem diretório e algo dentro dele) em dois tickets | 🧪 Script | `scripts/ondas.py` |
 | Forte acima de 25%: a lista vai ao usuário | 🧪 Script → 🧭 Pausa | `scripts/ondas.py`, estágio 6 |
-| Spec aprovada (2), custo aprovado (6, menos com `--pequeno`), code review (10), premissa negada (3) | 🧭 Pausa | `stages.md` |
+| Spec aprovada (2), custo aprovado (6, menos com `--pequeno`), premissa negada (3) | 🧭 Pausa | `stages.md` |
 | Planner, router e designer não rodam comandos | 🔧 Ferramentas | `tools:` dos agentes |
 | Spec até ~30 mil caracteres, ticket até ~4 mil, ciclo até ~30 tickets | 📝 Prompt | `stages.md` |
 | Cadeia de 5 ou mais ondas de um ticket só vai ao usuário com o plano | 🧪 Script → 🧭 Pausa | `scripts/ondas.py`, estágio 6 |
@@ -79,7 +79,8 @@ que já estava escrita e foi quebrada pede um nível mais forte, não mais texto
 | Regras de código seguro (segredo por variável de ambiente, SQL parametrizado, autorização no servidor...) | 📝 Prompt | `agents/scaffold-implementer.md`, `security.md` parte B |
 | Estágio 9: gitleaks, semgrep e as ferramentas da stack, com o histórico do git | 🧪 Script | `security.md` parte C |
 | Os comandos exatos das ferramentas ficam em `security/comandos.sh`; o rescan roda o mesmo arquivo, e sem ele o 9 não fecha | 🧪 Script | `scripts/validar-estado.py transicao`, `security.md` partes C e D |
-| Achado médio: corrigir ou aceitar, com o motivo em `accepted.md` | 🧭 Pausa | estágio 9 |
+| Defeito achado (teste, segurança crítica a média, code review crítico ou importante, impacto) se corrige sem perguntar; vai ao usuário o que muda regra de negócio, não se desfaz, mexe em teste travado ou falhou 2 vezes | 📝 Prompt → 🧭 Pausa | `stages.md`, "Corrigir sem perguntar" |
+| Só o usuário aceita risco, bug ou falha; médio aceito tem o motivo em `accepted.md` | 🧪 Script (gate) + 📝 Prompt | estágios 9 a 11 |
 | A correção é conferida pelo auditor, não pelo implementador; 2 tentativas e depois o usuário | 🧭 Pausa | estágio 9.4 |
 | Gate: nenhum crítico ou alto aberto; todo médio aberto está aceito | 🧪 Script | estágio 11 |
 | Sondagem só em conta de teste, credencial por variável ou cofre, chamadas reversíveis | 📝 Prompt | `agents/scaffold-tester.md`, estágio 3 |

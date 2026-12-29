@@ -48,8 +48,8 @@ confere o resultado e faz commit. Ela mesma não escreve código de produção.
 | 6 | roteamento de modelos e ondas | `scaffold-router` + `scripts/ondas.py` | `.project/agent-map.json` | **aprovar plano e custo** |
 | 7 | implementação paralela por ondas | `scaffold-implementer` | código | — |
 | 8 | plano de teste → executar → corrigir falhas | `scaffold-tester` + `scaffold-implementer` | `.project/plano-de-teste.yaml` + testes | se a correção falhar 2x |
-| 9 | segurança: audit → triage → fix → verify | `scaffold-security` + `scaffold-implementer` | `.project/security/` | achados médios |
-| 10 | code review (+ impacto fora do diff, na alteração) | `scaffold-reviewer` | `.project/code-review-report.md` (+ `impacto.md`) | **decidir correções** |
+| 9 | segurança: audit → triage → fix → verify | `scaffold-security` + `scaffold-implementer` | `.project/security/` | só se sobrar decisão |
+| 10 | code review (+ impacto fora do diff, na alteração) | `scaffold-reviewer` | `.project/code-review-report.md` (+ `impacto.md`) | só se sobrar decisão |
 | 11 | testes finais + rescan + gate | `scaffold-tester` + `scaffold-security` | `.project/pipeline-report.md` | se bloquear |
 
 </details>
@@ -105,7 +105,7 @@ Digite na conversa:
 |---|---|
 | `status` | Tabela dos subagentes rodando (ticket, modelo, tempo, orçamento) e o estágio ou a onda atual. |
 | `continuar` ou `continue` | Depois de `/compact`: relê o `state.md` e segue do próximo passo. Depois de `/clear` (mais barato), use `/molbytes:molbytes-scaffold continuar`. |
-| `aprovado` ou `approved`, ou o que mudar | Resposta às pausas: spec (estágio 2), plano e custo (6) e code review (10). |
+| `aprovado` ou `approved`, ou o que mudar | Resposta às pausas: spec (estágio 2) e plano e custo (6). Defeito achado nos estágios 8 a 11 é corrigido sem perguntar; a pergunta só vem quando a correção depende de uma decisão sua. |
 
 Recomendados do Claude Code: `/model sonnet` na sessão principal (os
 estágios pesados já usam opus nos subagentes) e, nos pontos que a skill avisa
@@ -140,7 +140,7 @@ estágios pesados já usam opus nos subagentes) e, nos pontos que a skill avisa
   rodada inteira procurando o que ele quebra fora de si (procedures, jobs,
   configuração, outros sistemas, dados antigos). Cada risco diz o fato que
   torna a mudança segura, conferido ou não, e se é difícil de desfazer. Bug
-  real ou risco alto não provado é corrigido ou aceito por você antes do
+  real ou risco alto não provado é corrigido, ou aceito por você, antes do
   gate.
 - **Testes travados por commit:** depois que o estágio 8 escreve os testes,
   os arquivos e o commit ficam registrados. Depois de cada correção o
@@ -199,7 +199,7 @@ rode [o gerador](adapters/build.py) e confira as saídas.
 
 ## Status
 
-A versão atual é a v0.38.0. O pipeline tem histórico de uso em projetos reais
+A versão atual é a v0.39.0. O pipeline tem histórico de uso em projetos reais
 no Claude Code. O CI verifica os scripts e a geração dos adaptadores. Veja
 os [guias por plataforma](INSTALL.pt-BR.md), as
 [salvaguardas](SALVAGUARDAS.md) e o [histórico de versões](CHANGELOG.md).
