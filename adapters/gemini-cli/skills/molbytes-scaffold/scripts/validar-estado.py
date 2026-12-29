@@ -6,7 +6,8 @@
 
 Códigos de saída: 0 verificações válidas, 1 bloqueio, 2 evidência inconclusiva
 ou invocação inválida. Ao fechar o 8, o 9 e o 10, `transicao` também confere o
-plano de teste e a trava (no 9, ainda `security/comandos.sh`). O JSON distingue a
+plano de teste e a trava, inclusive teste criado por uma correção e fora de
+`testes-travados.txt` (no 9, ainda `security/comandos.sh`). O JSON distingue a
 conferência do script das decisões e verificações manuais que ainda cabem ao
 orquestrador.
 """
@@ -28,6 +29,9 @@ fechar_onda = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(fechar_onda)
 ondas = fechar_onda.ondas
 
+EXTENSOES_TESTE = {".py", ".cs", ".vb", ".fs", ".java", ".kt", ".scala", ".go", ".rs", ".rb", ".php", ".js", ".jsx",
+                   ".mjs", ".cjs", ".ts", ".tsx", ".vue", ".svelte", ".swift", ".m", ".c", ".cc", ".cpp", ".dart",
+                   ".ex", ".exs", ".clj", ".lua", ".sql", ".razor"}
 ESTAGIOS = {
     "grill-me": 1, "spec": 2, "risks-tech-debt": 3, "design": 4, "tickets": 5,
     "assign-to-agents": 6, "implement": 7, "tests": 8, "security": 9,
@@ -284,6 +288,28 @@ def conferir_seguranca(pasta: Path, alteracao: bool, bloqueios: list) -> None:
             bloqueios.append(f"Achado médio {tid} sem registro em security/accepted.md.")
 
 
+NOME_DE_TESTE = re.compile(r"(?:^|[ ._-])(?:tests?|spec)(?:[ ._-]|$)", re.IGNORECASE)
+NOME_DE_TESTE_CAMEL = re.compile(r"[a-z0-9](?:Tests?|Spec)$")
+
+
+def eh_teste(caminho: str) -> bool:
+    """Se o nome do arquivo é de teste (`test_x.py`, `x.spec.ts`, `XTests.cs`); apoio e dado de teste ficam de fora."""
+    arq = Path(caminho)
+    return arq.suffix.lower() in EXTENSOES_TESTE and bool(
+        NOME_DE_TESTE.search(arq.stem) or NOME_DE_TESTE_CAMEL.search(arq.stem))
+
+
+def testes_novos(repo: Path, sha: str, estado: str) -> list:
+    """Testes criados depois da trava. Parte do commit dela, porque `Testes travados:` avança a cada aceite."""
+    base = re.search(r"base_commit[`:\s]+([0-9a-fA-F]{7,64})\b", estado)
+    commit = fechar_onda._git(repo, "log", "-1", "--format=%H", "--grep=^scaffold(8): testes do plano",
+                              f"{base.group(1)}..{sha}" if base else sha).strip()
+    criados = fechar_onda._git(repo, "diff", "--name-only", "--no-renames", "--diff-filter=A", "-z",
+                               commit or sha, "--").split("\0")
+    criados += fechar_onda._git(repo, "ls-files", "--others", "--exclude-standard", "-z").split("\0")
+    return sorted({c for c in criados if c and eh_teste(c)})
+
+
 def conferir_trava(pasta: Path, repo: Path, estado: str, testes_do_plano: list, bloqueios: list) -> None:
     sha = fechar_onda.sha_travado(estado)
     if not sha:
@@ -296,6 +322,11 @@ def conferir_trava(pasta: Path, repo: Path, estado: str, testes_do_plano: list, 
     mudados += fechar_onda._git(repo, "ls-files", "--others", "--exclude-standard", "-z").split("\0")
     for arquivo in fechar_onda.travados_mudados(mudados, travados, set()):
         bloqueios.append(f"Teste travado mudou desde {sha}: {arquivo}.")
+    novos = testes_novos(repo, sha, estado)
+    na_lista = set(fechar_onda.travados_mudados(novos, travados, set()))
+    for arquivo in novos:
+        if arquivo not in na_lista and arquivo not in testes_do_plano:
+            bloqueios.append(f"Teste criado depois da trava sem entrada em testes-travados.txt: {arquivo}.")
 
 
 def conferir_mapa(pasta: Path, repo: Path, bloqueios: list) -> None:

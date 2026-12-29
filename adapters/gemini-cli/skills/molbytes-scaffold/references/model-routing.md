@@ -11,6 +11,31 @@ que a plataforma permite (por chamada ou pela definição do agente; ver
 `plataformas.md`). Nunca deixe um subagente herdar o modelo da sessão por
 acaso.
 
+**Sempre a versão mais nova.** Onde a plataforma tem nome curto (`opus`,
+`sonnet`, `haiku`, `pro`), use o nome curto, nunca um ID com número: ele aponta
+para a versão mais nova que a plataforma oferece. Onde o nome tem número, siga
+"Verificar o modelo" em `plataformas.md`. Se a plataforma mostrar o ID exato que
+rodou, grave-o no END (`runlog.py end ... --modelo <ID>`); não o deduza.
+
+## Fable (Claude Code, só com o sim do usuário)
+
+`fable` não é um nível: o router não o escolhe e nenhum estágio o usa por
+padrão. É o último recurso para um ticket ou correção que falhou em forte, antes
+de virar pendência.
+
+1. Pergunte, com o ticket, por que forte não resolveu e os tokens já gastos
+   nele. Vários tickets nessa situação vão numa pergunta só. Enquanto espera,
+   siga com o que não depende deles.
+2. Com o sim, grave no `state.md` `Fable autorizado: <ticket> (<data>)`. Vale só
+   para os tickets citados; o `runlog.py start` recusa os outros.
+3. Lance **uma** tentativa com `model: fable`, com os erros das anteriores no
+   prompt e `forte/fable` no START. Registre em "Escaladas" do `model-log.md`
+   com `Final` = `forte` e `fable` no motivo.
+4. Sem o sim, ou se falhar também: pendência, como sempre.
+
+Se o usuário pedir Fable por conta própria, o pedido vale como o sim para o que
+ele citou. Sem Fable na plataforma ou no plano, pule este passo.
+
 ## Padrão por estágio
 
 | Estágio | Padrão | Econômico | Por quê |
@@ -76,7 +101,8 @@ Quem relança é você (orquestrador): o implementador anterior já encerrou.
   (leve→medio→forte).
 - **`TRAVADO:` ou parado pelo usuário:** suba um nível direto, com o erro no
   prompt (ver `watchdog.md`).
-- **Falhou em forte:** o ticket vira pendência (ver `watchdog.md`).
+- **Falhou em forte:** pergunte sobre o Fable (acima); sem ele, o ticket vira
+  pendência (ver `watchdog.md`).
 - **Correção de item do plano de teste (estágio 8):** regra própria em
   `plano-de-teste.md` (2ª tentativa em forte).
 - **Crítico do code review (estágio 10):** correção em forte.

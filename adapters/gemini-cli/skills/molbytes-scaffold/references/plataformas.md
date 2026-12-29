@@ -22,6 +22,9 @@ quando existe, vale mais que a tabela.
 
 - **Lançar:** ferramenta Agent, `subagent_type` = `scaffold-*` (com ou sem o
   prefixo `molbytes:`), parâmetro `model` = `haiku`, `sonnet` ou `opus`.
+  O nome curto usa a versão mais nova; variável `ANTHROPIC_DEFAULT_*_MODEL`
+  definida na máquina fixa outra: avise o usuário. `fable` só com o sim dele
+  (`model-routing.md`, "Fable").
 - **Paralelo:** várias chamadas na mesma mensagem; no estágio 7, com
   `run_in_background: true`. O aviso de término chega sozinho.
 - **Tokens:** o resultado do subagente (ou o aviso de término, em segundo
@@ -47,6 +50,10 @@ quando existe, vale mais que a tabela.
 
 ## Codex
 
+- **Versão mais nova:** os nomes da tabela têm número e envelhecem. No início da
+  rodada, se o ambiente expuser a lista de modelos, compare: havendo versão mais
+  nova da mesma família, use-a, grave em `Modelos:` do `state.md` e diga em uma
+  linha. Sem lista, fique com a tabela; nunca invente um nome.
 - **Verificar o modelo:** se o ambiente expuser os modelos aceitos pela
   ferramenta de delegação, passe essa lista em `--disponiveis` (IDs separados
   por vírgula). Se faltar algum modelo usado no lote, peça substitutos e grave o mapa em

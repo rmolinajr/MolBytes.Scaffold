@@ -11,6 +11,7 @@ Fase: <nome curto da rodada, ex.: fase2>
 Fases anteriores: <fase1, ...> | nenhuma
 Plataforma: claude-code | codex | gemini-cli | cursor
 Modelos: <só se diferente da tabela de plataformas.md: leve=..., medio=..., forte=...>
+Fable autorizado: <tickets que o usuário liberou, com a data; sem a linha, nenhum>
 Documentos: <caminho da pasta de documentos (.project/ ou externa)>
 Modo: novo | alteração (base_commit <sha>)
 Flags: <ex.: --sem-design --ate tickets> | nenhuma

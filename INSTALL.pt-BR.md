@@ -95,8 +95,8 @@ Vantagem: a skill vai junto no git do projeto.
 
    Para a cópia manual, use `/molbytes-scaffold Agenda para clínicas`.
 
-4. Responda o grill-me, aprove a spec, aprove o plano de implementação
-   (estágio 6) e aprove o code review no final.
+4. Responda o grill-me, aprove a spec e aprove o plano de implementação
+   (estágio 6).
 
 Para alterar um sistema que já existe, abra o Claude Code na pasta dele e
 descreva a mudança (ex.: `/molbytes-scaffold Alteração: aceitar PIX no
@@ -295,7 +295,7 @@ onde estão os documentos quando a skill perguntar).
 
 ## Status
 
-v0.38.0, em evolução: os ajustes da v0.10 em diante vieram de execuções reais no
+v0.39.0, em evolução: os ajustes da v0.10 em diante vieram de execuções reais no
 Claude Code. Espere ajustes a cada projeto. Ajuste modelos em
 `references/model-routing.md` com base em `.project/model-log.md`.
 

@@ -174,7 +174,7 @@ vale "O relatório entregue é o resultado", acima.
 | ok | segue normal |
 | parcial (bateu o limite de turnos) | ver `git diff` dos arquivos do ticket; se avançou, continuar **uma vez** de onde parou; se não avançou, tratar como travado |
 | `TRAVADO:` (o próprio agente desistiu) ou parado pelo usuário | reexecutar uma vez com o modelo um nível acima (leve→medio→forte), com o erro relatado no prompt |
-| falhou de novo em forte | parar o ticket, marcar em `state.md` > Pendências, seguir com os tickets que não dependem dele, e avisar o usuário |
+| falhou de novo em forte | no Claude Code, perguntar se tenta com Fable (`model-routing.md`, "Fable"); sem o sim, parar o ticket, marcar em `state.md` > Pendências, seguir com os tickets que não dependem dele, e avisar o usuário |
 
 Antes de reexecutar um ticket, descarte alterações parciais dos arquivos dele
 para não misturar duas tentativas. `git checkout` sozinho não apaga arquivos

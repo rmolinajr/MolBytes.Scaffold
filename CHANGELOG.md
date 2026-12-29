@@ -2,6 +2,31 @@
 
 Todas as mudanças relevantes do molbytes.scaffold.
 
+## v0.39.0
+
+- Defeito achado se corrige sem perguntar: falha de teste, achado de segurança
+  crítico, alto ou médio, crítico e importante do code review, impacto fora do
+  diff e bloqueio do gate. A pausa fixa do estágio 10 e a pergunta "corrigir ou
+  aceitar" do 9 saem. O usuário ainda decide quando a correção muda regra de
+  negócio, não se desfaz, mexe em teste travado, falhou 2 vezes ou depende de
+  algo que só ele tem, e só ele aceita um risco. Em execuções reais, a resposta
+  era quase sempre "corrigir", e a rodada parava à espera dela.
+- `validar-estado.py` (transição do 8, 9 e 10, e gate) bloqueia teste criado por
+  uma correção e fora de `testes-travados.txt`, mesmo que `Testes travados:` já
+  tenha avançado. Em execuções reais, isso só aparecia no gate do 11.
+- `travados-afetados.py --correcoes <ids>` mede os travados de um lote de
+  correções antes de lançar, para as liberações irem numa pergunta só.
+- Estágios 7, 8 e 11: com pouca memória livre, menos implementadores por onda e
+  suíte em partes, uma por vez.
+- Claude Code: Fable como último recurso para o ticket que falhou em forte, só
+  com o sim do usuário. O `runlog.py start` recusa sem `Fable autorizado:
+  <ticket>` no `state.md`.
+- Modelos sempre na versão mais nova: nome curto onde existe e, no Codex, a
+  lista de modelos conferida no início da rodada. `runlog.py end --modelo`
+  grava o ID exato.
+- Estágio 9: os arquivos que o semgrep leu só em parte ficam em
+  `security/semgrep-parcial.txt` e passam pela revisão manual.
+
 ## v0.38.0
 
 - Ticket ganha o campo opcional `muda`: os nomes que ele remove, renomeia ou
