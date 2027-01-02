@@ -34,6 +34,10 @@ itens:
 - Valor, estado, data ou contagem que aparece em mais de um lugar (tela, aviso,
   lista, exportação, documento): um item automatizado por fato, que gera as
   saídas com os mesmos dados e as compara entre si.
+- Ação que cancela, pausa, remove ou troca algo: um item com trabalho em
+  andamento que termina bem depois dela e outro em que ele falha; o cancelado
+  não volta. Campo editável do qual algo já foi criado: um item que muda o
+  campo e confere o que acontece com o que existe.
 - Premissa sobre terceiros ainda aberta (spec, `sondagens.md`): um item
   `manual` "Confirmar P-0X na conta de teste" (ou com o suporte, ou com a
   pessoa), com o que muda se ela for negada.
