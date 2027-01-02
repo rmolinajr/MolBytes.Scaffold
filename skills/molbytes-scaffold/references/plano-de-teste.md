@@ -90,7 +90,9 @@ depois da causa.
 passa. Antes de gastar outra suíte inteira, rode só a classe dele cinco vezes
 junto da suíte da área. Se estiver em `testes-intermitentes.txt` (base), siga
 sem correção. Se for da rodada, é falha da rodada: ticket de correção para
-estabilizar, e ele não entra na quarentena.
+estabilizar, e ele não entra na quarentena. Teste que mede tempo e só falha com
+a suíte ao lado vai para a parte separada (`stages.md`, estágio 7, "Testes que
+medem tempo"), sem ticket.
 
 **Conferência depois de cada correção** (8.3, 9.3, `FIX-REVIEW`,
 `FIX-IMPACTO`, estágio 11, `FIX-MANUAL`): rode você mesmo
