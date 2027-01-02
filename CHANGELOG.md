@@ -2,6 +2,18 @@
 
 Todas as mudanças relevantes do molbytes.scaffold.
 
+## v0.41.0
+
+- `runlog.py start` do implementador recusa ticket de correção (`FIX-*` e
+  `SECURITY-*`) sem os campos `muda` e `travados`, quando há testes travados. Em
+  execuções reais, a medição do `travados-afetados.py --correcoes` era pulada ou
+  lida por cima, e a correção parava no meio à espera de uma liberação.
+- Ticket de correção: coluna ou migração nova leva o nome da tabela em `muda`;
+  mudança só no valor de um texto leva a chave.
+- Plano de teste (8.1): item para a ação que cancela ou troca algo com trabalho
+  em andamento, e para o campo editável do qual algo já foi criado. Em execuções
+  reais, o que foi cancelado voltava quando o trabalho em andamento falhava.
+
 ## v0.40.0
 
 - Gate: achado crítico ou alto que o usuário aceitou, com `status: aceito` e o

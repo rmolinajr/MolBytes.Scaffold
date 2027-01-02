@@ -423,6 +423,51 @@ class TestReconhecimento(unittest.TestCase):
                 self.assertEqual(self.rodar(pasta, agente, ticket)[0], 0)
 
 
+class TestTravadosDaCorrecao(unittest.TestCase):
+    """Correção que parava no meio por um teste travado que ninguém tinha liberado."""
+
+    def rodar(self, texto, agente="scaffold-implementer", ticket="SECURITY-002", travados=True):
+        saida = io.StringIO()
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = pathlib.Path(pasta)
+            if travados:
+                (raiz / "testes-travados.txt").write_text("tests/test_a.py\n", encoding="utf-8")
+            (raiz / f"reconhecimento-{ticket}.md").write_text("ok", encoding="utf-8")
+            if texto is not None:
+                (raiz / "tickets").mkdir()
+                (raiz / "tickets" / f"{ticket}.md").write_text(texto, encoding="utf-8")
+            with redirect_stdout(saida):
+                codigo = runlog.main([pasta, "start", agente, ticket, "medio/sonnet", "25"])
+            return codigo, saida.getvalue(), (raiz / "runs.log").exists()
+
+    def test_recusa_sem_os_campos_preenchidos(self):
+        for texto, falta in ((None, "`muda:` nem `travados:`"),
+                             ("- **muda:** `Pedido.Total`\n- **teste:** `pytest`\n", "`travados:`"),
+                             ("- **travados:** nenhum impede a correção\n", "`muda:`"),
+                             ("- **muda:** nada\n- **travados:**\n- **teste:** `pytest`\n", "`travados:`"),
+                             ("- **muda:** nada\n- **travados:** pendente\n", "`travados:`")):
+            for ticket in ("SECURITY-002", "FIX-REVIEW-3"):
+                with self.subTest(texto=texto, ticket=ticket):
+                    codigo, saida, gravou = self.rodar(texto, ticket=ticket)
+                    self.assertEqual(codigo, 1, saida)
+                    self.assertIn(f"não tem {falta} em", saida)
+                    self.assertFalse(gravou)
+
+    def test_aceita_campos_na_linha_ou_em_lista(self):
+        for texto in ("- **muda:** nada\n- **travados:** nenhum impede a correção\n",
+                      "- muda: []\n- travados: nenhum impede a correção\n",
+                      "**Muda**: `a.b`\n**Travados**: `tests/test_a.py` (linha 4)\n",
+                      "- **muda:**\n  - `Pedido.Total`\n- **travados:**\n  - `tests/test_a.py`: só o total\n"):
+            with self.subTest(texto=texto):
+                codigo, saida, _ = self.rodar(texto)
+                self.assertEqual(codigo, 0, saida)
+
+    def test_nao_muda_sem_travados_outro_ticket_ou_outro_agente(self):
+        self.assertEqual(self.rodar(None, travados=False)[0], 0)
+        self.assertEqual(self.rodar(None, ticket="BE-001")[0], 0)
+        self.assertEqual(self.rodar(None, agente="scaffold-security")[0], 0)
+
+
 class Fable(unittest.TestCase):
     """Modelo mais caro só com o sim do usuário, ticket a ticket."""
 

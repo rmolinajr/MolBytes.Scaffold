@@ -37,6 +37,13 @@ caminhos distintos, salvo a linha `grande: <motivo>` no ticket: numa execução
 real, correções com 10 a 14 achados e ~8 arquivos paravam no limite de turnos
 no meio, e cada parcial custava uma tentativa inteira.
 
+Com `<documentos>/testes-travados.txt`, o `start` de `scaffold-implementer`
+num ticket `FIX-*` ou `SECURITY-*` recusa sem os campos `muda:` e `travados:`
+preenchidos em `<documentos>/tickets/<ticket>.md`: o que a correção altera e o
+que a conferência com `travados-afetados.py --correcoes` mostrou. Em execuções
+reais, a medição era pulada ou lida por cima, e a correção parava no meio por
+um teste travado que ninguém tinha liberado.
+
 `start` de `scaffold-architect` num ticket `MAPA*` recusa quando
 `<documentos>/mapa-codigo.md` já tem a linha `Commit:` e
 `<documentos>/mapa-diff.txt` falta ou está vazio (mapa-codigo.md,
@@ -163,6 +170,39 @@ def conferir_tamanho(pasta: Path, agente: str, ticket: str) -> None:
         raise ValueError(
             f"o ticket de correção {ticket} lista {len(caminhos)} arquivos: divida em partes sem arquivo em comum "
             f"(stages.md, «Ticket de correção») ou acrescente ao ticket a linha `- **grande:** <motivo>`.")
+
+
+def _campo(texto: str, nome: str) -> str:
+    """O valor de um campo do ticket, inclusive nas linhas seguintes, até o próximo campo ou título."""
+    dentro, partes = False, []
+    for linha in texto.splitlines():
+        campo = re.match(rf"\s*(?:[-*+]\s+)?\**{nome}\**\s*:\s*\**\s*(.*)$", linha, re.I)
+        if campo:
+            dentro = True
+            partes.append(campo[1])
+        elif re.match(r"\s*(?:[-*+]\s+)?(?:\*\*[^*:]+(?::\*\*|\*\*\s*:)|[a-z_]+:\s)|\s*#", linha, re.I):
+            dentro = False
+        elif dentro:
+            partes.append(linha)
+    return " ".join(partes).strip(" .`*-")
+
+
+def conferir_travados(pasta: Path, agente: str, ticket: str) -> None:
+    """Com testes travados, a correção (`FIX-*`, `SECURITY-*`) só sai com `muda` e `travados` preenchidos."""
+    ticket = ticket.strip()
+    if (not re.fullmatch(r"(?:molbytes:)?scaffold-implementer", agente.strip())
+            or not ticket.upper().startswith(("FIX-", "SECURITY-")) or not (pasta / "testes-travados.txt").exists()):
+        return
+    arquivo = pasta / "tickets" / f"{ticket}.md"
+    texto = arquivo.read_text(encoding="utf-8-sig") if arquivo.exists() else ""
+    faltam = [nome for nome in ("muda", "travados")
+              if re.fullmatch(r"(?:pendente|\?|<.*>)?", _campo(texto, nome), re.I)]
+    if faltam:
+        raise ValueError(
+            f"o ticket de correção {ticket} não tem {' nem '.join(f'`{n}:`' for n in faltam)} em {arquivo}. "
+            f"Preencha `- **muda:** <nomes em crase, ou nada>`, rode `travados-afetados.py {pasta} --correcoes {ticket}`, "
+            f"leia os travados listados e grave `- **travados:** <os que o usuário liberou, ou nenhum impede a correção>` "
+            f"(stages.md, «Correções»)")
 
 
 def conferir_mapa(pasta: Path, agente: str, ticket: str) -> None:
@@ -413,6 +453,7 @@ def main(args: list) -> int:
             conferir_fable(pasta, soltos[1], soltos[2])
             conferir_reconhecimento(pasta, soltos[0], soltos[1])
             conferir_tamanho(pasta, soltos[0], soltos[1])
+            conferir_travados(pasta, soltos[0], soltos[1])
             conferir_mapa(pasta, soltos[0], soltos[1])
             pasta.mkdir(parents=True, exist_ok=True)
         elif comando == "end":

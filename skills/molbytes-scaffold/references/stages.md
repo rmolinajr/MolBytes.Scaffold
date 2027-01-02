@@ -544,8 +544,9 @@ Pare só se sobrar decisão dele; sem nenhuma, siga para o estágio 11.
 Com os tickets do lote escritos, e antes de lançar o primeiro, rode
 `scripts/travados-afetados.py <documentos> --correcoes <id> <id> ...` e leia os
 travados listados: o que exige o comportamento a corrigir vai ao usuário, todos
-numa pergunta só. Os aprovados entram em `testes_alterados` do ticket. Vale
-também para as correções do 9.3.
+numa pergunta só. Os aprovados entram em `testes_alterados` do ticket. Grave em
+cada ticket o resultado, no campo `travados`. Ticket escrito depois do lote
+passa pela mesma medição. Vale também para as correções do 9.3.
 
 ## 11. final → testes + rescan + gate
 
@@ -676,8 +677,15 @@ escreva antes `.project/tickets/<id>.md`, com até ~2 mil caracteres:
 - **problema:** a falha resumida (erro, arquivo:linha, saída filtrada);
 - **arquivos:** os que ele pode mexer (os do ticket de origem e os apontados
   pela falha);
-- **muda** e **testes_alterados** (opcionais): os nomes que a correção altera e
-  os travados que o usuário liberou, em crase;
+- **muda:** os nomes que a correção altera, em crase, ou `nada`. Coluna ou
+  migração nova: ponha também o nome da tabela. Só o valor de um texto: a chave
+  dele;
+- **travados:** os que o usuário liberou (também em **testes_alterados**, em
+  crase), ou `nenhum impede a correção`, depois de ler a saída do
+  `travados-afetados.py --correcoes`. Com `testes-travados.txt`, o
+  `runlog.py start` do implementador recusa `FIX-*` e `SECURITY-*` sem `muda`
+  e `travados`: em execuções reais, a correção parava no meio por um travado
+  que a medição tinha mostrado, ou que ninguém mediu;
 - **teste:** o que precisa passar no fim (o do item, o de reprodução ou a
   suíte da área);
 - **critério:** quando está corrigido;
