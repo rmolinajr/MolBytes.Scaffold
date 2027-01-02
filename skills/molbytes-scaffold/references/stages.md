@@ -413,6 +413,14 @@ Para cada onda, em ordem:
   `--max-por-onda` menor e rode as partes da suíte uma por vez. Em execuções
   reais, implementadores e suítes em paralelo além da memória deram dezenas de
   falhas falsas por tempo esgotado e processo morto.
+- **Testes que medem tempo.** Teste que falha acima de um limite curto (ex.:
+  200 ms) roda numa parte separada, depois das outras, sem nada em paralelo: nem
+  outra parte, nem implementador, nem rescan. Liste-os pelo nome em
+  `regras-implementacao.md` ou no script de suíte do projeto, que os tira das
+  outras partes; confira que a soma dos totais não mudou. Falha nessa parte é
+  falha de verdade: não suba o limite nem ponha o teste na quarentena. Em
+  execuções reais, eles falhavam sob a carga da própria suíte e cada rodada
+  repetia partes inteiras.
 - **Modo alteração:** o ticket traz a lista `docs`; o implementador atualiza
   esses documentos junto com o código.
 - **Modo novo:** depois do commit da última onda, gere o `mapa-codigo.md`

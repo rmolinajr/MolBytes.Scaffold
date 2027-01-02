@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes do molbytes.scaffold.
 
+## v0.42.0
+
+- Testes que medem tempo rodam numa parte separada da suíte, depois das outras e
+  sem nada em paralelo. Em execuções reais, eles falhavam sob a carga da própria
+  suíte, e partes inteiras eram repetidas.
+
 ## v0.41.0
 
 - `runlog.py start` do implementador recusa ticket de correção (`FIX-*` e
